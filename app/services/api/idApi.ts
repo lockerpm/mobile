@@ -321,7 +321,8 @@ class IdApi {
   // Resend login pin code via email
   async pinCodeLogin(
     otp: string,
-    nonce: string
+    nonce: string,
+    fromSignUp = false
   ): Promise<
     | {
         kind: "ok"
@@ -331,10 +332,19 @@ class IdApi {
   > {
     try {
       // make the api call
-      const response: ApiResponse<any> = await this.api.apisauce.post("/v3/sso/auth/code", {
-        code: otp,
-        nonce,
-      })
+      const response: ApiResponse<any> = await this.api.apisauce.post(
+        "/v3/sso/auth/code",
+        fromSignUp
+          ? {
+              code: otp,
+              nonce,
+              agree_terms: true,
+            }
+          : {
+              code: otp,
+              nonce,
+            }
+      )
       // the typical ways to die when calling an api
       if (!response.ok) {
         const problem = getGeneralApiProblem(response)

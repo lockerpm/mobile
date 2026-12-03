@@ -268,8 +268,8 @@ export const UserModel = types
       return res
     },
 
-    registerByPinCode: async (otp: string, nonce: string) => {
-      const res = await idApi.pinCodeLogin(otp, nonce)
+    registerByPinCode: async (otp: string, nonce: string, fromSignUp = false) => {
+      const res = await idApi.pinCodeLogin(otp, nonce, fromSignUp)
       if (res.kind === "ok") {
         if (res.data.token) {
           const pmRes = await userApi.getPMToken(

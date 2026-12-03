@@ -1,5 +1,7 @@
 import { useState, useEffect, FC, useCallback, useRef } from "react"
 import { BackHandler, Platform, StyleSheet, TouchableOpacity, View } from "react-native"
+import { Passkey } from "react-native-passkey"
+
 import {
   Screen,
   Text,
@@ -10,14 +12,15 @@ import {
   PressableText,
 } from "app/components/cores"
 import { SocialLogin, IosPasswordlessOptions, DividerText, SetLanguage } from "app/components/utils"
-import { Passkey } from "react-native-passkey"
-import { validateEmail } from "app/utils/utils"
 import { SignUpScreenProps } from "app/navigators"
+import { validateEmail } from "app/utils/utils"
+
+import { useAppLocale } from "@/i18n"
+import { openPrivacyPolicy, openRegisterBusiness, openTerms } from "@/utils/openLinkInBrowser"
+import { useAppTheme } from "@/utils/useAppTheme"
+
 import { useSignupWebauth } from "./useWebauth"
 import { useLoggedIn } from "../../../hook/useLoggedIn"
-import { useAppLocale } from "@/i18n"
-import { useAppTheme } from "@/utils/useAppTheme"
-import { openPrivacyPolicy, openRegisterBusiness, openTerms } from "@/utils/openLinkInBrowser"
 
 const IS_IOS = Platform.OS === "ios"
 
