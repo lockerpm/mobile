@@ -16,7 +16,6 @@ export const UiStoreModel = types
     isOffline: types.boolean,
     hasNoMasterPwItem: types.boolean,
     isShowedPopupMarketing: types.boolean,
-    isStartFromPasswordLess: types.boolean,
     sortConfig: types.maybeNull(types.frozen<SortConfigType>()),
   })
   .actions(withSetPropAction)
@@ -24,9 +23,6 @@ export const UiStoreModel = types
   .actions((self) => ({
     setSortConfig: (sortConfig: SortConfigType) => {
       self.sortConfig = sortConfig
-    },
-    setStartFromPasswordLess: (val: boolean) => {
-      self.isStartFromPasswordLess = val
     },
 
     setHasNoMasterPwItem: (val: boolean) => {
@@ -61,7 +57,6 @@ export const UiStoreModel = types
       isOffline: false,
       hasNoMasterPwItem: true,
       isShowedPopupMarketing: false,
-      isStartFromPasswordLess: false,
     }
   })
 
@@ -80,5 +75,4 @@ export const createUiStoreDefaultModel = () =>
     isOffline: false,
     hasNoMasterPwItem: true,
     isShowedPopupMarketing: false,
-    isStartFromPasswordLess: false,
   })

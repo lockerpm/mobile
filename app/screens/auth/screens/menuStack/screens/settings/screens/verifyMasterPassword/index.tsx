@@ -11,7 +11,6 @@ import { KdfType } from "core/enums/kdfType"
 
 import { MPEncodeConfig } from "@/static/types"
 
-import { BusinessLockByPasswordless } from "./business"
 import { LockByMasterPassword } from "./normal"
 
 export const VerifyMasterPasswordScreen: FC<SettingsScreenProps<"verifyMasterPassword">> = observer(
@@ -149,10 +148,6 @@ export const VerifyMasterPasswordScreen: FC<SettingsScreenProps<"verifyMasterPas
       biometryType,
       hasDevicePasscode,
       lockConfig,
-    }
-
-    if (lockConfig.login_method === LoginMethod.PASSWORDLESS) {
-      return <BusinessLockByPasswordless {...commonProps} />
     }
 
     return (

@@ -1295,24 +1295,6 @@ const fr: Translations = {
     business: "Professionnel",
     onpremise: "Sur site (on premise)",
   },
-  onpremise_passwordless: {
-    title:
-      "Entrez le code OTP ci-dessous dans votre application de bureau Locker pour vous connecter. Assurez-vous que vous avez déjà enregistré votre compte sur l’application de bureau avec un appareil FIDO.",
-    expired: "Le code expire dans : {{ss}}s",
-    new_otp: "En générer un nouveau",
-    instruction: {
-      label: "Instruction",
-      "1": "Se connecter sur l’application de bureau",
-      "2": "Cliquez sur le menu de votre profil en haut à droite",
-      "3": "Choisissez la connexion mobile sans mot de passe",
-      "4": "Entrer le code OTP",
-      go_back: "Revenir en arrière",
-    },
-    qr_scan: "Scanner le QR code",
-    more_step: "Encore une étape",
-    point_camera:
-      "Pointez votre caméra sur le QR code sur l’application de bureau pour confirmer votre connexion",
-  },
   quick_shares: {
     share_option: {
       title: "Choisissez votre option de partage",

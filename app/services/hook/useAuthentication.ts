@@ -11,7 +11,6 @@ import { CipherView, LoginUriView, LoginView } from "core/models/view"
 import { useAppLocale } from "@/i18n"
 import { MPEncodeConfig, SessionSnapshot } from "@/static/types/user.types"
 import { autofillKeyChain } from "@/utils/autofill.ios"
-import { Base64 } from "@/utils/base64"
 import { delay } from "@/utils/delay"
 import { Logger } from "@/utils/logger"
 
@@ -25,7 +24,6 @@ export function useAuthentication() {
     useStores()
   const {
     cryptoService,
-    cryptoFunctionService,
     userService,
     folderService,
     cipherService,
@@ -215,77 +213,6 @@ export function useAuthentication() {
       )
     } catch (e) {
       Logger.error("passkeyLogin: " + e)
-      notifyTx("error", "error:session_login_failed")
-      return { kind: "bad-data" }
-    }
-  }
-
-  // password less qr login
-  const sessionQrLogin = async (
-    encodeConfig: MPEncodeConfig,
-    qr: string,
-    qrOtp: string,
-    onPremise?: boolean
-  ): Promise<{ kind: string }> => {
-    try {
-      await delay(100)
-      const keyStr = (qrOtp + qrOtp + qrOtp).slice(0, 16)
-      const keyBuff = Base64.fromUtf8ToArray(keyStr).buffer
-
-      // parse qr
-      const iv = Base64.fromB64ToArray(qr.split(".")[0]).buffer
-      const encryptB64 = Base64.fromB64ToArray(qr.split(".")[1]).buffer
-
-      const dataBuffer = await cryptoFunctionService.aesDecrypt(encryptB64, iv, keyBuff)
-      const data = Base64.fromBufferToUtf8(dataBuffer)
-      const [keyHash, keyB64, encType] = data.split(".")
-
-      const key = new SymmetricCryptoKey(Base64.fromB64ToArray(keyB64).buffer, parseInt(encType))
-      // Online session login
-      return _loginUsingApi(
-        {
-          key,
-          keyHash,
-          ...encodeConfig,
-        },
-        "",
-        () => null,
-        onPremise
-      )
-    } catch {
-      notifyTx("error", "error:session_login_failed")
-      return { kind: "bad-data" }
-    }
-  }
-
-  // password less qr login
-  const sessionBusinessQrLogin = async (
-    encodeConfig: MPEncodeConfig,
-    qr: string,
-    qrOtp: string
-  ): Promise<{ kind: string }> => {
-    try {
-      await delay(100)
-      const keyStr = (qrOtp + qrOtp + qrOtp).slice(0, 16)
-      const keyBuff = Base64.fromUtf8ToArray(keyStr).buffer
-
-      // parse qr
-      const iv = Base64.fromB64ToArray(qr.split(".")[0]).buffer
-      const encryptB64 = Base64.fromB64ToArray(qr.split(".")[1]).buffer
-
-      const dataBuffer = await cryptoFunctionService.aesDecrypt(encryptB64, iv, keyBuff)
-      const data = Base64.fromBufferToUtf8(dataBuffer)
-      const [keyHash, keyB64, encType] = data.split(".")
-
-      const key = new SymmetricCryptoKey(Base64.fromB64ToArray(keyB64).buffer, parseInt(encType))
-      // Online session login
-      return _loginUsingApi({
-        key,
-        keyHash,
-        ...encodeConfig,
-      })
-    } catch (e) {
-      Logger.error("sessionBusinessQrLogin: ", e)
       notifyTx("error", "error:session_login_failed")
       return { kind: "bad-data" }
     }
@@ -571,8 +498,6 @@ export function useAuthentication() {
     sessionLogin,
     biometricLogin,
     passkeyLogin,
-    sessionQrLogin,
-    sessionBusinessQrLogin,
 
     logout,
     lock,

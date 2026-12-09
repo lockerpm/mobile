@@ -23,7 +23,7 @@ import { ConfirmCreateMPModal } from "./ConfirmCreateMpModal"
 
 export const CreateMasterPasswordScreen: FC<UnAuthScreenProps<"createMasterPassword">> = observer(
   ({ navigation }) => {
-    const { user, uiStore } = useStores()
+    const { user } = useStores()
     const { getPasswordStrength } = useCipherHelper()
     const { logout, registerLocker, sessionLogin } = useAuthentication()
     const { validateMasterPassword } = useHelper()
@@ -122,11 +122,7 @@ export const CreateMasterPasswordScreen: FC<UnAuthScreenProps<"createMasterPassw
       }
       Promise.all([loadFolders(), loadCollections(), loadOrganizations()])
 
-      if (
-        (!user.biometricIntroShown || uiStore.isStartFromPasswordLess) &&
-        !user.isBiometricUnlock
-      ) {
-        uiStore.setStartFromPasswordLess(false)
+      if (!user.biometricIntroShown && !user.isBiometricUnlock) {
         const available = await isBiometricAvailable()
         if (available) {
           navigation.replace("authStack", {

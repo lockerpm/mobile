@@ -1267,23 +1267,6 @@ const zh: Translations = {
     business: "企業版",
     onpremise: "內部部署版",
   },
-  onpremise_passwordless: {
-    title:
-      "在下方輸入 OTP 以登入 Locker 桌面應用程式。請確保您已在桌面應用程式上使用 FIDO 裝置註冊過您的帳戶。",
-    expired: "驗證碼將在 {{ss}} 秒內過期",
-    new_otp: "產生新 OTP",
-    instruction: {
-      label: "說明",
-      "1": "在桌面應用程式登入",
-      "2": "點擊右上方個人資料選單",
-      "3": "選擇無密碼行動裝置登入",
-      "4": "輸入 OTP",
-      go_back: "返回",
-    },
-    qr_scan: "掃描 QR code",
-    more_step: "最後一步",
-    point_camera: "將您的相機對準桌面應用程式上的 QR code 來確認登入",
-  },
   quick_shares: {
     share_option: {
       title: "選擇您的共享選項",

@@ -2,18 +2,13 @@ import { useNavigation } from "@react-navigation/native"
 
 import { CipherType } from "core/enums"
 
-import { useStores } from "@/models"
 import { AppScreenProps } from "@/navigators"
 import { AndroidASType, androidAutofillServiceData } from "@/utils/autofill.android"
 
 export const useUnlockNavigation = () => {
-  const { uiStore } = useStores()
-
   const navigation = useNavigation<AppScreenProps<"lock">["navigation"]>()
 
   const navigateToIntroIfNeeded = () => {
-    uiStore.setStartFromPasswordLess(false)
-
     navigation.replace("authStack", {
       screen: "homeStack",
       params: {

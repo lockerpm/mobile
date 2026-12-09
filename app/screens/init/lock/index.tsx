@@ -19,9 +19,8 @@ import { usePushNotifier } from "@/services/hook/usePushnotifier"
 import { MPEncodeConfig } from "@/static/types"
 import { isAndroidAutofillService } from "@/utils/autofill.android"
 
-import { BusinessLockByPasswordless } from "./business"
 import { LockByMasterPassword } from "./normal"
-import { OnPremiseLockByPasswordless, OnPremiseLockMasterPassword } from "./onPremise"
+import { OnPremiseLockMasterPassword } from "./onPremise"
 import { usePushNotifionData } from "./usePushNotificationData"
 import { useUnlockNavigation } from "./useUnlockNavigation"
 
@@ -293,16 +292,9 @@ export const LockScreen: FC<AppScreenProps<"lock">> = observer(
     }
 
     if (params.type === LockType.OnPremise) {
-      if (lockConfig.login_method === LoginMethod.PASSWORD) {
-        return (
-          <OnPremiseLockMasterPassword data={params.data} email={params.email} {...commonProps} />
-        )
-      }
-      return <OnPremiseLockByPasswordless {...commonProps} />
-    }
-
-    if (lockConfig.login_method === LoginMethod.PASSWORDLESS) {
-      return <BusinessLockByPasswordless {...commonProps} />
+      return (
+        <OnPremiseLockMasterPassword data={params.data} email={params.email} {...commonProps} />
+      )
     }
 
     return (
