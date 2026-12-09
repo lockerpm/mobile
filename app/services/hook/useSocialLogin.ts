@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react"
 import { Platform } from "react-native"
 import { appleAuth } from "@invertase/react-native-apple-authentication"
 import { GoogleSignin, statusCodes } from "@react-native-google-signin/google-signin"
@@ -9,18 +10,27 @@ import Config from "@/config"
 import { Logger } from "@/utils/logger"
 
 import { useToast } from "../utils"
+import { PendingSocialSession, pendingSocialSession } from "./pendingSocialSession"
 import { useHelper } from "./useHelper"
 import { getCookies, logRegisterSuccessEvent } from "../../utils/analytics"
 
-export function useSocialLogin(payload: {
+export type SocialLoginCallbacks = {
   setIsLoading: (val: boolean) => void
   onLoggedIn: (newUser: boolean, token: string) => void
-}) {
-  const { setIsLoading, onLoggedIn } = payload
+  /**
+   * Called when the account has not agreed to the Terms of Service yet.
+   * The SSO token is held in `pendingSocialSession`; the caller must show the
+   * consent UI and finish with `useSocialLoginConsent`.
+   */
+  onRequireConsent?: () => void
+}
+
+export function useSocialLogin(payload: SocialLoginCallbacks) {
+  const { setIsLoading, onLoggedIn, onRequireConsent } = payload
   const { user } = useStores()
-  const { setApiTokens } = useHelper()
   const { notifyTx, notifyApiError } = useToast()
   const { logoutAllServices } = useSocialLogout()
+  const { finalizeSocialLogin } = useFinalizeSocialLogin(onLoggedIn)
 
   // Google
   const googleLogin = async () => {
@@ -121,38 +131,47 @@ export function useSocialLogin(payload: {
     const { provider, token, code } = payload
 
     setIsLoading(true)
+    try {
+      const loginRes = await user.socialLogin({
+        provider,
+        access_token: token,
+        code,
+        redirect_uri: payload.redirectUri,
+        scope: "pwdmanager",
+        utm_source: await getCookies("utm_source"),
+        // Terms are agreed explicitly via PUT /v3/sso/me/term
+        agree_terms: false,
+        keep_me_updated: false,
+      })
 
-    const loginRes = await user.socialLogin({
-      provider,
-      access_token: token,
-      code,
-      redirect_uri: payload.redirectUri,
-      scope: "pwdmanager",
-      utm_source: await getCookies("utm_source"),
-    })
-
-    setIsLoading(false)
-    if (loginRes.kind !== "ok") {
-      notifyApiError(loginRes)
-      await logoutAllServices()
-    } else {
-      if (loginRes.data.is_first) {
-        logRegisterSuccessEvent()
-      }
-      const accessToken = loginRes.data.tmp_token || loginRes.data.token
-      const res = await user.getPMToken(accessToken)
-
-      if (res.kind !== "ok") {
-        if (res.kind === "bad-data" && res.data.code === "1011") {
-          notifyTx("error", "error:social_login.cannot_get_email")
-        } else {
-          notifyApiError(res)
-        }
+      if (loginRes.kind !== "ok") {
+        notifyApiError(loginRes)
         await logoutAllServices()
-      } else {
-        setApiTokens(res.data?.access_token)
-        onLoggedIn(loginRes.data.is_first ?? false, loginRes.data.token)
+        return
       }
+
+      const session: PendingSocialSession = {
+        ssoToken: loginRes.data.token,
+        exchangeToken: loginRes.data.tmp_token || loginRes.data.token,
+        isFirst: loginRes.data.is_first ?? false,
+      }
+
+      // Missing `is_activated` => treat as activated
+      if (loginRes.data.is_activated === false) {
+        if (!onRequireConsent) {
+          notifyTx("error", "error:could_not_complete")
+          await logoutAllServices()
+          return
+        }
+        // Do NOT exchange token / set logged in before the user agrees
+        pendingSocialSession.set(session)
+        onRequireConsent()
+        return
+      }
+
+      await finalizeSocialLogin(session)
+    } finally {
+      setIsLoading(false)
     }
   }
 
@@ -164,35 +183,136 @@ export function useSocialLogin(payload: {
   }
 }
 
+/**
+ * Exchange the SSO token for the PM access token, store it and continue the
+ * normal logged-in flow. Only call once the account is activated.
+ */
+const useFinalizeSocialLogin = (onLoggedIn: (newUser: boolean, token: string) => void) => {
+  const { user } = useStores()
+  const { setApiTokens } = useHelper()
+  const { notifyTx, notifyApiError } = useToast()
+  const { logoutAllServices } = useSocialLogout()
+
+  const finalizeSocialLogin = async (session: PendingSocialSession) => {
+    const res = await user.getPMToken(session.exchangeToken)
+
+    if (res.kind !== "ok") {
+      if (res.kind === "bad-data" && res.data?.code === "1011") {
+        notifyTx("error", "error:social_login.cannot_get_email")
+      } else {
+        notifyApiError(res)
+      }
+      await logoutAllServices()
+      return false
+    }
+
+    if (session.isFirst) {
+      logRegisterSuccessEvent().catch((e) => Logger.error("logRegisterSuccessEvent", e))
+    }
+    setApiTokens(res.data?.access_token)
+    onLoggedIn(session.isFirst, session.ssoToken)
+    return true
+  }
+
+  return { finalizeSocialLogin }
+}
+
+export type SocialConsentResult =
+  /** Terms accepted and login finished */
+  | "done"
+  /** /sso/me/term failed: keep the consent UI open so the user can retry */
+  | "retry"
+  /** Session is gone or the login could not be finished: close the consent UI */
+  | "aborted"
+
+/**
+ * Finish (or cancel) a social login that is waiting for Terms of Service consent.
+ */
+export const useSocialLoginConsent = (onLoggedIn: (newUser: boolean, token: string) => void) => {
+  const { user } = useStores()
+  const { notifyTx, notifyApiError } = useToast()
+  const { logoutAllServices } = useSocialLogout()
+  const { finalizeSocialLogin } = useFinalizeSocialLogin(onLoggedIn)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const accept = async (params: {
+    agreeTerms: boolean
+    keepMeUpdated: boolean
+  }): Promise<SocialConsentResult> => {
+    if (!params.agreeTerms) {
+      return "retry"
+    }
+    const session = pendingSocialSession.get()
+    if (!session) {
+      notifyTx("error", "error:could_not_complete")
+      await logoutAllServices()
+      return "aborted"
+    }
+
+    setIsSubmitting(true)
+    try {
+      const res = await user.agreeTerms(session.ssoToken, {
+        agree_terms: params.agreeTerms,
+        keep_me_updated: params.keepMeUpdated,
+      })
+      if (res.kind !== "ok") {
+        notifyApiError(res)
+        return "retry"
+      }
+
+      pendingSocialSession.clear()
+      const ok = await finalizeSocialLogin(session)
+      return ok ? "done" : "aborted"
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  /** Drop the pending token and sign out of the provider so the account picker shows next time */
+  const cancel = useCallback(async () => {
+    pendingSocialSession.clear()
+    await logoutAllServices()
+  }, [logoutAllServices])
+
+  return {
+    isSubmitting,
+    accept,
+    cancel,
+  }
+}
+
+const logoutGoogle = async () => {
+  try {
+    GoogleSignin.configure({
+      webClientId: Config.GOOGLE_CLIENT_ID,
+    })
+    const isSignedIn = GoogleSignin.hasPreviousSignIn()
+    if (isSignedIn) {
+      await GoogleSignin.signOut()
+    }
+  } catch (e) {
+    Logger.error("Log out Google: " + e)
+  }
+}
+
+const logoutFacebook = async () => {
+  try {
+    if (await AccessToken.getCurrentAccessToken()) {
+      LoginManager.logOut()
+    }
+  } catch (e) {
+    Logger.error("Log out Facebook: " + e)
+  }
+}
+
 export const useSocialLogout = () => {
   // Log out all service
-  const logoutAllServices = async () => {
-    await Promise.all([_logoutGoogle(), _logoutFacebook()])
-  }
-
-  const _logoutGoogle = async () => {
-    try {
-      GoogleSignin.configure({
-        webClientId: Config.GOOGLE_CLIENT_ID,
-      })
-      const isSignedIn = GoogleSignin.hasPreviousSignIn()
-      if (isSignedIn) {
-        await GoogleSignin.signOut()
-      }
-    } catch (e) {
-      Logger.error("Log out Google: " + e)
-    }
-  }
-
-  const _logoutFacebook = async () => {
-    try {
-      if (await AccessToken.getCurrentAccessToken()) {
-        LoginManager.logOut()
-      }
-    } catch (e) {
-      Logger.error("Log out Facebook: " + e)
-    }
-  }
+  const logoutAllServices = useCallback(async () => {
+    await Promise.all([logoutGoogle(), logoutFacebook()])
+  }, [])
 
   return { logoutAllServices }
 }
+
+/** Whether a social login is waiting for Terms of Service consent (token itself stays private) */
+export const hasPendingSocialConsent = () => !!pendingSocialSession.get()

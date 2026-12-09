@@ -1,22 +1,20 @@
 import { useState, useEffect, FC, useCallback, useRef } from "react"
-import { BackHandler, Platform, StyleSheet, TouchableOpacity, View } from "react-native"
+import { BackHandler, Platform, StyleSheet, View } from "react-native"
 import { Passkey } from "react-native-passkey"
 
+import { Screen, Text, Button, TextInput, Logo, PressableText } from "app/components/cores"
 import {
-  Screen,
-  Text,
-  Button,
-  TextInput,
-  Logo,
-  Checkbox,
-  PressableText,
-} from "app/components/cores"
-import { SocialLogin, IosPasswordlessOptions, DividerText, SetLanguage } from "app/components/utils"
+  SocialLogin,
+  IosPasswordlessOptions,
+  DividerText,
+  SetLanguage,
+  TermsConsentForm,
+} from "app/components/utils"
 import { SignUpScreenProps } from "app/navigators"
 import { validateEmail } from "app/utils/utils"
 
 import { useAppLocale } from "@/i18n"
-import { openPrivacyPolicy, openRegisterBusiness, openTerms } from "@/utils/openLinkInBrowser"
+import { openRegisterBusiness } from "@/utils/openLinkInBrowser"
 import { useAppTheme } from "@/utils/useAppTheme"
 
 import { useSignupWebauth } from "./useWebauth"
@@ -34,6 +32,7 @@ export const SignupScreen: FC<SignUpScreenProps<"signup">> = ({ navigation }) =>
   const [isLoading, setIsLoading] = useState(false)
   const [email, setEmail] = useState("")
   const [getNews, setGesNews] = useState(false)
+  const [agreeTerms, setAgreeTerms] = useState(false)
   const [isShowCreatePasskeyOptions, setIsShowCreatePasskeyOptions] = useState(false)
 
   const emailRef = useRef<string>("")
@@ -41,6 +40,8 @@ export const SignupScreen: FC<SignUpScreenProps<"signup">> = ({ navigation }) =>
   // ---------------- COMPUTED ---------------------
   const fullname = email.replace(/[^a-zA-Z ]/g, "")
   const isEmail = validateEmail(email.trim())
+  // Must agree to Terms of Service & Privacy Policy before signing up with email
+  const canRegister = isEmail && agreeTerms
 
   // ---------------- METHODS ---------------------
   const { onLoggedIn } = useLoggedIn()
@@ -91,6 +92,7 @@ export const SignupScreen: FC<SignUpScreenProps<"signup">> = ({ navigation }) =>
     }
   }
   const onRegister = async () => {
+    if (!canRegister) return
     setIsLoading(true)
     if (Passkey.isSupported()) {
       if (Platform.OS === "ios") {
@@ -165,24 +167,17 @@ export const SignupScreen: FC<SignUpScreenProps<"signup">> = ({ navigation }) =>
         onSubmitEditing={onRegister}
       />
 
-      <TermAndConditions agreed={getNews} setAgreed={onChangeGetNews} />
-
-      <View style={styles.term}>
-        <Text size="sm" text={translate("signup:agree_with") + " "} />
-
-        <PressableText size="sm" color={colors.primary} tx="signup:terms" onPress={openTerms} />
-        <Text size="sm" text={" " + translate("common:and") + " "} />
-        <PressableText
-          size="sm"
-          tx="signup:conditions"
-          color={colors.primary}
-          onPress={openPrivacyPolicy}
-        />
-      </View>
+      <TermsConsentForm
+        agreeTerms={agreeTerms}
+        keepMeUpdated={getNews}
+        onChangeAgreeTerms={setAgreeTerms}
+        onChangeKeepMeUpdated={onChangeGetNews}
+        style={styles.consent}
+      />
 
       <Button
         loading={isLoading}
-        disabled={isLoading || !isEmail}
+        disabled={isLoading || !canRegister}
         tx="new_signup:sign_up_email"
         onPress={onRegister}
         style={styles.signUpEmail}
@@ -221,29 +216,15 @@ export const SignupScreen: FC<SignUpScreenProps<"signup">> = ({ navigation }) =>
   )
 }
 
-const TermAndConditions = ({
-  agreed,
-  setAgreed,
-}: {
-  agreed: boolean
-  setAgreed: (val: boolean) => void
-}) => {
-  return (
-    <TouchableOpacity onPress={() => setAgreed(!agreed)}>
-      <View style={styles.termContainer}>
-        <Checkbox value={agreed} onPress={() => setAgreed(!agreed)} />
-        <Text tx={"new_signup:marketing"} size="sm" style={styles.ml12} />
-      </View>
-    </TouchableOpacity>
-  )
-}
-
 const styles = StyleSheet.create({
   centerSignupBussinessText: {
     textAlign: "center",
   },
   centerText: {
     textAlign: "center",
+  },
+  consent: {
+    marginTop: 8,
   },
   container: {
     paddingHorizontal: 16,
@@ -255,11 +236,6 @@ const styles = StyleSheet.create({
     width: 70,
   },
   mh8: { marginHorizontal: 8 },
-  ml12: {
-    flexGrow: 1,
-    flexShrink: 1,
-    marginLeft: 12,
-  },
   pressableText: {
     alignItems: "center",
     flexDirection: "row",
@@ -278,18 +254,6 @@ const styles = StyleSheet.create({
   social: {
     marginBottom: 24,
     marginTop: 32,
-  },
-  term: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  termContainer: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "flex-start",
-    marginBottom: 8,
-    marginTop: 16,
   },
   title: {
     marginBottom: 4,

@@ -35,6 +35,9 @@ export type SocialLogin = {
   new_user?: boolean
   token: string
   tmp_token?: string
+  // false => the account has not agreed to the Terms of Service yet.
+  // Missing => treated as activated.
+  is_activated?: boolean
 }
 
 export type WebauthCredential = {
@@ -74,6 +77,13 @@ export type SocialLoginRequest = {
   scope?: string
   utm_source?: string
   redirect_uri?: string
+  agree_terms?: boolean
+  keep_me_updated?: boolean
+}
+
+export type AgreeTermsRequest = {
+  agree_terms: boolean
+  keep_me_updated: boolean
 }
 
 export type RegisterRequest = {

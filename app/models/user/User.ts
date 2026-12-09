@@ -18,6 +18,7 @@ import {
   RegisterRequest,
   SessionLoginRequest,
   SocialLoginRequest,
+  AgreeTermsRequest,
   UserIDType,
   UserLockerType,
   UserPlan,
@@ -388,6 +389,11 @@ export const UserModel = types
 
     socialLogin: async (payload: SocialLoginRequest) => {
       const res = await idApi.socialLogin(payload, self.deviceId)
+      return res
+    },
+
+    agreeTerms: async (ssoToken: string, payload: AgreeTermsRequest) => {
+      const res = await idApi.agreeTerms(ssoToken, payload)
       return res
     },
 

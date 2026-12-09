@@ -4,16 +4,13 @@ import { makeRedirectUri, useAuthRequest } from "expo-auth-session"
 
 import { ImageIcon } from "@/components/cores"
 import Config from "@/config"
-import { useSocialLogin } from "@/services/hook"
+import { SocialLoginCallbacks, useSocialLogin } from "@/services/hook"
 
 const discovery = {
   authorizationEndpoint: "https://github.com/login/oauth/authorize",
 }
 
-type Props = {
-  setIsLoading: (val: boolean) => void
-  onLoggedIn: (newUser: boolean, token: string) => void
-}
+type Props = SocialLoginCallbacks
 
 export const GithubLogin = (props: Props) => {
   const { handleSocialLogin } = useSocialLogin(props)
