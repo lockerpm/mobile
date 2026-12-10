@@ -1452,6 +1452,21 @@ const fr: Translations = {
     try_again: "Veuillez réessayer avec un autre lien d'activation.",
     backHome: "Retour à l'accueil",
   },
+  social_consent: {
+    popup_title: "Avant de continuer",
+    popup_desc:
+      "Pour continuer, veuillez lire et accepter nos Conditions d'utilisation et notre Politique de confidentialité.",
+    screen_title: "Créer un compte",
+    screen_desc:
+      "Cet e-mail n'a pas encore de compte. Vous êtes en train de créer un nouveau compte Locker. Veuillez lire et accepter nos conditions pour continuer.",
+    agree_prefix: "J'ai lu et j'accepte les",
+    terms: "Conditions d'utilisation",
+    privacy: "Politique de confidentialité",
+    keep_me_updated: "Me tenir informé(e) des actualités, événements et offres",
+    cancel: "Annuler",
+    continue_btn: "Continuer",
+    create_account: "Créer un compte",
+  },
   login_email_code: {
     title: "Vérifiez votre e-mail pour le code de vérification",
     sub_title: {

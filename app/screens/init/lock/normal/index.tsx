@@ -277,6 +277,7 @@ export const LockByMasterPassword = ({
         onFocus={forcus}
         onBlur={blur}
         value={masterPassword}
+        numberOfLines={1}
         onSubmitEditing={unlock}
       />
 

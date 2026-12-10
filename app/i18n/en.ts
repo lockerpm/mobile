@@ -594,6 +594,19 @@ const en = {
     try_again: "Please try again with another activation link.",
     backHome: "Back to home",
   },
+  social_consent: {
+    popup_title: "Before you continue",
+    popup_desc: "To continue, please review and agree to our Terms of Service and Privacy Policy.",
+    screen_title: "Create account",
+    screen_desc: "This email doesn't have an account yet. You are creating a new Locker account. Please review and agree to our terms to continue.",
+    agree_prefix: "I have read and agree to the",
+    terms: "Terms of Service",
+    privacy: "Privacy Policy",
+    keep_me_updated: "Keep me updated on news, events and offers",
+    cancel: "Cancel",
+    continue_btn: "Continue",
+    create_account: "Create account",
+  },
   login_email_code: {
     title: "Check your email for verification code",
     sub_title: {
