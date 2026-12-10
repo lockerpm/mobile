@@ -66,7 +66,7 @@ export const PinCodeLoginScreen: FC<LoginScreenProps<"loginByPincode">> = observ
 
     const submitOTP = async () => {
       setIsLoading(true)
-      const res = await user.registerByPinCode(code, nonce.current)
+      const res = await user.registerByPinCode(code, nonce.current, fromSignup)
       if (res.kind === "ok") {
         if (res.data.is_factor2) {
           navigateTo2FA({

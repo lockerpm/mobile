@@ -26,8 +26,6 @@ import {
   toPasskeyItems,
 } from "@/utils/passkeyPrf"
 
-import { useAuthentication } from "./useAuthentication"
-
 /**
  * Passkeys (WebAuthn PRF) used as a backup way to unlock the vault instead of the master password.
  * Mirrors `setBackupPasswordlessUsingPasskey` and `getPasswordlessUsingPasskeys`
@@ -37,7 +35,6 @@ export const usePasskeyBackup = () => {
   const { user } = useStores()
   const { cryptoService, cryptoFunctionService, userService } = useCoreService()
   const { notifyTx, notifyApiError } = useToast()
-  const { sessionLogin } = useAuthentication()
 
   const randomBytes = async (length: number) =>
     new Uint8Array(await cryptoFunctionService.randomBytes(length))
@@ -55,37 +52,6 @@ export const usePasskeyBackup = () => {
     }
     notifyApiError(res)
     return null
-  }
-
-  // ----------------------- VERIFY -----------------------
-
-  const verifyMasterPassword = async (masterPassword: string) => {
-    const encodeConfig = {
-      kdf: userService.getKdf(),
-      kdf_iterations: userService.getKdfIterations(),
-      kdf_memory: userService.getKdfMemory(),
-      kdf_parallelism: userService.getKdfParallelism(),
-      kdf_version: userService.getKdfVersion(),
-    }
-    try {
-      const key = await cryptoService.makeKey(
-        masterPassword,
-        user.email,
-        encodeConfig.kdf,
-        encodeConfig.kdf_iterations,
-        encodeConfig.kdf_memory,
-        encodeConfig.kdf_parallelism
-      )
-      if (await cryptoService.compareAndUpdateKeyHash(masterPassword, key)) {
-        return true
-      }
-    } catch (e: any) {
-      Logger.error("usePasskeyBackup", "verifyMasterPassword", e?.message)
-      return false
-    }
-    // After a passkey unlock the stored key hash belongs to the passkey, verify online instead
-    const res = await sessionLogin(encodeConfig, masterPassword)
-    return res.kind === "ok"
   }
 
   // ----------------------- UNLOCK -----------------------
@@ -204,7 +170,7 @@ export const usePasskeyBackup = () => {
     return { credentialId, transports, secret }
   }
 
-  const createPasskey = async (name: string): Promise<boolean> => {
+  const createPasskey = async (oldPassword: string, name: string): Promise<boolean> => {
     try {
       if (!isPrfPasskeySupported()) {
         throw new PasskeyPrfError(PasskeyPrfErrorCode.NOT_SUPPORTED)
@@ -252,12 +218,24 @@ export const usePasskeyBackup = () => {
       const masterPasswordHash = await cryptoService.hashPassword(created.secret, key)
       const [, protectedEncKey] = await cryptoService.remakeEncKey(key, encKey)
 
+      // Derive from the old password, the stored key comes from a passkey after a passkey unlock
+      const oldKey = await cryptoService.makeKey(
+        oldPassword,
+        user.email,
+        userService.getKdf(),
+        userService.getKdfIterations(),
+        userService.getKdfMemory(),
+        userService.getKdfParallelism()
+      )
+      const oldKeyHash = await cryptoService.hashPassword(oldPassword, oldKey)
+
       const res = await user.createBackupCredential({
         fd_credential_id: created.credentialId,
         fd_random: random,
         fd_transports: created.transports,
         key: protectedEncKey.encryptedString ?? "",
         master_password_hash: masterPasswordHash,
+        main_master_password_hash: oldKeyHash,
         name,
         type: "prf",
         kdf,
@@ -299,7 +277,6 @@ export const usePasskeyBackup = () => {
 
   return {
     getPasskeys,
-    verifyMasterPassword,
     hasPasskeyUnlock,
     getPasskeyUnlockKey,
     createPasskey,

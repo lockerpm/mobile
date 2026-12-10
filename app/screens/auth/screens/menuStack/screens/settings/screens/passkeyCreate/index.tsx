@@ -11,7 +11,7 @@ import {
   TextInput,
 } from "app/components/cores"
 import { SettingsScreenProps } from "app/navigators"
-import { usePasskeyBackup } from "app/services/hook"
+import { useHelper, usePasskeyBackup } from "app/services/hook"
 import { useToast } from "app/services/utils"
 import { debounce } from "app/utils/utils"
 
@@ -23,7 +23,8 @@ export const PasskeyCreateModalScreen: FC<SettingsScreenProps<"unlockPasskeyCrea
   navigation,
 }) => {
   const { notifyTx } = useToast()
-  const { verifyMasterPassword, createPasskey } = usePasskeyBackup()
+  const { createPasskey } = usePasskeyBackup()
+  const { validateMasterPassword } = useHelper()
 
   // ---------------- PARAMS -----------------
 
@@ -43,14 +44,14 @@ export const PasskeyCreateModalScreen: FC<SettingsScreenProps<"unlockPasskeyCrea
     Keyboard.dismiss()
     setIsLoading(true)
 
-    const isValid = await verifyMasterPassword(masterPassword)
+    const { isValid } = validateMasterPassword(masterPassword)
     if (!isValid) {
       setIsInvalidPassword(true)
       setIsLoading(false)
       return
     }
 
-    const isCreated = await createPasskey(name.trim())
+    const isCreated = await createPasskey(masterPassword, name.trim())
     setIsLoading(false)
     if (isCreated) {
       notifyTx("success", "passkey:unlock.create_success")
