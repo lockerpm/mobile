@@ -36,6 +36,7 @@ import androidx.autofill.inline.v1.InlineSuggestionUi;
 import com.cystack.locker.MainActivity;
 import com.cystack.locker.R;
 import com.cystack.locker.packages.RNAutofillServiceAndroid;
+import com.facebook.react.bridge.ReactApplicationContext;
 import com.tencent.mmkv.MMKV;
 
 import java.security.NoSuchAlgorithmException;
@@ -221,13 +222,36 @@ public class PasswordUtils {
             MMKV.initialize(context);
             kv = MMKV.mmkvWithID(id, MMKV.MULTI_PROCESS_MODE, encKey);
         } catch (Exception e) {
+            Log.e("Inline-Autofill", "InitCredentialsStore failed: " + e.getMessage());
         }
 
     }
 
-    public static void SetCredential(String key, AutofillItem value) {
-        if (kv == null)
+    public static boolean IsCredentialsStoreReady() {
+        return kv != null;
+    }
+
+    /**
+     * Opens the quick-fill store if it is not open yet. The store is normally opened in
+     * LockerAutoFillService#onConnected, but that only works when React Native is already running;
+     * when the service binds first, the store stays closed and the last-used item is never saved
+     * or read. Call this wherever a ReactApplicationContext is available.
+     */
+    public static void EnsureCredentialsStore(@Nullable ReactApplicationContext reactContext) {
+        if (kv != null || reactContext == null) {
             return;
+        }
+        AutofillDataKeychain keyStore = new AutofillDataKeychain(reactContext);
+        if (keyStore.isLoggedInPw) {
+            InitCredentialsStore(reactContext.getApplicationContext(), keyStore.email, keyStore.hashPass);
+        }
+    }
+
+    public static void SetCredential(String key, AutofillItem value) {
+        if (kv == null) {
+            Log.w("Inline-Autofill", "credential store not initialized; last item not saved");
+            return;
+        }
         kv.encode(key, value);
     }
 
@@ -273,8 +297,14 @@ public class PasswordUtils {
         return null;
     }
 
+    /**
+     * @param credentialKey storage key for the quick-fill credential (full URI with scheme:
+     *                      https://domain or androidapp://package). Old entries stored under bare
+     *                      domain/package keys are intentionally no longer read.
+     * @param displayValue  bare domain or package name, passed to JS as the "url" extra.
+     */
     public static FillResponse.Builder BuildFillResponse(ArrayList<Field> fields, @NonNull FillRequest request,
-            String domain, Context context) {
+            String credentialKey, String displayValue, Context context) {
 
         FillResponse.Builder response = new FillResponse.Builder();
 
@@ -290,45 +320,51 @@ public class PasswordUtils {
                 inlineMaxSuggestedCount = inlineSuggestionsRequest.getMaxSuggestionCount();
             }
 
-            Log.d("Inline-Autofill", "inlinePresentationSpecsCount: " + inlinePresentationSpecsCount);
-            Log.d("Inline-Autofill", "inlineMaxSuggestedCount: " + inlineMaxSuggestedCount);
         }
 
-        InlinePresentationSpec itemInlinePresentationSpec = null;
-        InlinePresentationSpec lockerInlinePresentationSpec = null;
-        if (inlinePresentationSpecs != null) {
-            if (inlinePresentationSpecsCount > 2) {
-                itemInlinePresentationSpec = inlinePresentationSpecs.get(0);
-            }
-            lockerInlinePresentationSpec = inlinePresentationSpecs.get(inlinePresentationSpecsCount - 1);
-        }
+        AutofillItem storedItem = GetCredential(credentialKey);
 
-        AutofillItem storedItem = GetCredential(domain);
+        // Spec i is for suggestion i; the last spec applies to any further suggestions
+        // (InlineSuggestionsRequest#getInlinePresentationSpecs). A dataset without an inline
+        // presentation is not shown on the keyboard suggestion strip.
+        int datasetIndex = 0;
         if (storedItem != null) {
+            InlinePresentationSpec itemInlinePresentationSpec =
+                    inlineSpecAt(inlinePresentationSpecs, datasetIndex++);
             response.addDataset(
-                    BuildDataSetWithAuthen(fields, storedItem, itemInlinePresentationSpec, domain, context));
+                    BuildDataSetWithAuthen(fields, storedItem, itemInlinePresentationSpec, credentialKey, context));
         }
 
-        response.addDataset(BuildDataSetLocker(fields, lockerInlinePresentationSpec, domain, context));
+        InlinePresentationSpec lockerInlinePresentationSpec = inlineSpecAt(inlinePresentationSpecs, datasetIndex);
+        response.addDataset(BuildDataSetLocker(fields, lockerInlinePresentationSpec, credentialKey, displayValue, context));
 
         return response;
     }
 
+    @Nullable
+    private static InlinePresentationSpec inlineSpecAt(@Nullable List<InlinePresentationSpec> specs, int index) {
+        if (specs == null || specs.isEmpty()) {
+            return null;
+        }
+        return specs.get(Math.min(index, specs.size() - 1));
+    }
+
     public static Dataset BuildDataSetLocker(ArrayList<Field> fields, InlinePresentationSpec inlinePresentationSpec,
-            String domain, Context context) {
+            String credentialKey, String displayValue, Context context) {
         RemoteViews presentation = new RemoteViews(context.getPackageName(), R.layout.remote_locker_app);
 
-        PendingIntent authentication = RNAutofillServiceAndroid.intentForFillPassword(context, fields, domain);
+        PendingIntent authentication = RNAutofillServiceAndroid.intentForFillPassword(context, fields, credentialKey,
+                displayValue);
 
         return BuildlockedDataset(fields, null, presentation, authentication, inlinePresentationSpec, context);
     }
 
     public static Dataset BuildDataSetWithAuthen(ArrayList<Field> fields, AutofillItem data,
-            InlinePresentationSpec inlinePresentationSpec, String domain, Context context) {
+            InlinePresentationSpec inlinePresentationSpec, String credentialKey, Context context) {
         RemoteViews presentation = new RemoteViews(context.getPackageName(), android.R.layout.simple_list_item_1);
         presentation.setTextViewText(android.R.id.text1, data.getName());
 
-        PendingIntent authentication = RNAutofillServiceAndroid.intentForQuickBarPassword(context, fields, domain,
+        PendingIntent authentication = RNAutofillServiceAndroid.intentForQuickBarPassword(context, fields, credentialKey,
                 data.getId());
 
         return BuildlockedDataset(fields, data, presentation, authentication, inlinePresentationSpec, context);
@@ -341,13 +377,18 @@ public class PasswordUtils {
         return dataset.build();
     }
 
+    /**
+     * Builds a dataset that requires authentication. {@code data} is only used for the inline
+     * title (item name); the real username/password are never put in a locked dataset. They are
+     * only set by {@link #BuildUnlockDataset} after the user authenticates.
+     */
     static Dataset BuildlockedDataset(@NonNull ArrayList<Field> fields, AutofillItem data,
             RemoteViews presentation,
             PendingIntent authentication,
             InlinePresentationSpec inlinePresentationSpec,
             Context context) {
 
-        Dataset.Builder dataset = newDataset(fields, data, presentation);
+        Dataset.Builder dataset = newDataset(fields, null, presentation);
         dataset.setAuthentication(authentication.getIntentSender());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             InlinePresentation inlinePresentation = buildInlinePresentation(inlinePresentationSpec, authentication,

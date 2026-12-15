@@ -7,7 +7,6 @@
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "prebuild:clean": "npx expo prebuild --clean",
     "compile": "tsc --noEmit -p . --pretty",
     "lint": "eslint . --fix",
     "lint:check": "eslint .",
@@ -16,8 +15,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:maestro": "maestro test -e MAESTRO_APP_ID=com.cystack.locker .maestro/flows",
-    "postinstall": "npx patch-package",
-    "android:release": "expo run:android --mode=release"
+    "postinstall": "npx patch-package"
   },
   "dependencies": {
     "@chatwoot/react-native-widget": "^0.0.21",
