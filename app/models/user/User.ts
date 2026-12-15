@@ -652,7 +652,7 @@ export const UserModel = types
     },
     // Passwordless (passkey PRF)
     getPasswordlessCredentials: async () => {
-      const res = await passwordlessApi.getPasswordlessCredentials(self.email)
+      const res = await passwordlessApi.getPasswordlessCredentials(self.apiToken, self.email)
       return res
     },
     createBackupCredential: async (payload: CreateBackupCredentialRequest) => {
