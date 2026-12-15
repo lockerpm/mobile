@@ -1,4 +1,5 @@
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native"
+
 import { Text, Button, BottomModal } from "app/components/cores"
 
 type Props = {
