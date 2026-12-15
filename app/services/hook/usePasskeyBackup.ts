@@ -33,7 +33,7 @@ import {
  */
 export const usePasskeyBackup = () => {
   const { user } = useStores()
-  const { cryptoService, cryptoFunctionService, userService } = useCoreService()
+  const { cryptoService, cryptoFunctionService } = useCoreService()
   const { notifyTx, notifyApiError } = useToast()
 
   const randomBytes = async (length: number) =>
@@ -222,10 +222,10 @@ export const usePasskeyBackup = () => {
       const oldKey = await cryptoService.makeKey(
         oldPassword,
         user.email,
-        userService.getKdf(),
-        userService.getKdfIterations(),
-        userService.getKdfMemory(),
-        userService.getKdfParallelism()
+        kdf,
+        kdfIterations,
+        kdfMemory ?? undefined,
+        kdfParallelism ?? undefined
       )
       const oldKeyHash = await cryptoService.hashPassword(oldPassword, oldKey)
 
