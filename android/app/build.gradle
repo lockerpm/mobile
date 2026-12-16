@@ -96,8 +96,8 @@ android {
         applicationId 'com.cystack.locker'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 42094
-        versionName "2.24"
+        versionCode 42096
+        versionName "2.26"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
@@ -141,6 +141,9 @@ android {
     }
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+    testOptions {
+        unitTests.returnDefaultValues = true
     }
 }
 
@@ -205,6 +208,10 @@ dependencies {
 
     // billing
     implementation 'com.android.billingclient:billing:6.0.0'
+
+    // JVM unit tests
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.mockito:mockito-core:5.14.2'
 }
 
 apply plugin: 'com.google.gms.google-services'

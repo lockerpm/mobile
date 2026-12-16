@@ -17,6 +17,7 @@ import { Platform, StatusBar } from "react-native"
 import { useFonts } from "expo-font"
 import * as SplashScreen from "expo-splash-screen"
 import * as Sentry from "@sentry/react-native"
+import { reaction } from "mobx"
 import { Settings } from "react-native-fbsdk-next"
 import { KeyboardProvider } from "react-native-keyboard-controller"
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context"
@@ -26,6 +27,7 @@ import { useInitialRootStore } from "./models"
 import { AppNavigator, useNavigationPersistence } from "./navigators"
 import { usePushMessageHandlers } from "./services/hook/usePushMessageHandlers"
 import { customFontsToLoad } from "./theme"
+import { syncAnalyticsCollection } from "./utils/analytics"
 import { setAndroidAutofillServiceData, AndroidAppProps } from "./utils/autofill.android"
 import { initCrashReporting } from "./utils/crashReporting"
 import { loadDateFnsLocale } from "./utils/formatDate"
@@ -60,13 +62,27 @@ const App: FC<AppProps> = (props) => {
     }
   }, [])
 
-  const { rehydrated } = useInitialRootStore(() => {
+  const { rootStore, rehydrated } = useInitialRootStore(() => {
     // This runs after the root store has been initialized and rehydrated.
 
     // If your initialization scripts run very fast, it's good to show the splash screen for just a bit longer to prevent flicker.
     // Slightly delaying splash screen hiding for better UX; can be customized or removed as needed,
     setTimeout(SplashScreen.hideAsync, 500)
   })
+
+  // Keep GA in step with the signed-in email so internal accounts (@cystack.net)
+  // send no analytics. Waits for rehydration so collection isn't briefly
+  // re-enabled for an internal user on app start.
+  useEffect(() => {
+    if (!rehydrated) return undefined
+    return reaction(
+      () => rootStore.user.email,
+      (email) => {
+        syncAnalyticsCollection(email)
+      },
+      { fireImmediately: true }
+    )
+  }, [rehydrated, rootStore])
 
   // Before we show the app, we have to wait for our state to be ready.
   // In the meantime, don't render anything. This will be the background

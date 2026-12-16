@@ -18,6 +18,7 @@ import {
   RegisterRequest,
   SessionLoginRequest,
   SocialLoginRequest,
+  AgreeTermsRequest,
   UserIDType,
   UserLockerType,
   UserPlan,
@@ -391,6 +392,11 @@ export const UserModel = types
       return res
     },
 
+    agreeTerms: async (ssoToken: string, payload: AgreeTermsRequest) => {
+      const res = await idApi.agreeTerms(ssoToken, payload)
+      return res
+    },
+
     getPMToken: async (token: string) => {
       const pmRes = await userApi.getPMToken(
         token,
@@ -646,7 +652,7 @@ export const UserModel = types
     },
     // Passwordless (passkey PRF)
     getPasswordlessCredentials: async () => {
-      const res = await passwordlessApi.getPasswordlessCredentials(self.email)
+      const res = await passwordlessApi.getPasswordlessCredentials(self.apiToken, self.email)
       return res
     },
     createBackupCredential: async (payload: CreateBackupCredentialRequest) => {

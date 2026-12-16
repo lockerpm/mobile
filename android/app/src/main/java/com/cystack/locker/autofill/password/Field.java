@@ -33,7 +33,12 @@ public class Field implements Parcelable {
     public int inputType;
     public int autofillType;
 
-    public Field(AssistStructure.ViewNode node) {
+    // True if the node is web content (has HtmlInfo, carries a web domain, is a WebView, or is a
+    // descendant of such a node). Used to keep web and native fields apart when filling.
+    public boolean isWebField;
+
+    public Field(AssistStructure.ViewNode node, boolean isWebField) {
+        this.isWebField = isWebField;
         this.autofillId = node.getAutofillId();
         this.hint = node.getHint();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -50,17 +55,7 @@ public class Field implements Parcelable {
         this.hints = node.getAutofillHints();
 
         assert this.autofillId != null;
-        Log.d("New Field", String.format("autofillId: %s, hint: %s, idHint: %s, hints: %s, idEntry: %s, entry: %s, text: %s, inputType: %d, autofillType: %d",
-                this.autofillId.toString(),
-                hint,
-                idHint,
-                Arrays.toString(hints),
-                idEntry,
-                entry,
-                text,
-                inputType,
-                autofillType
-        ));
+        // Never log `text`: it can hold the username/password being saved.
     }
 
     protected Field(Parcel in) {
@@ -74,6 +69,7 @@ public class Field implements Parcelable {
         text = in.readString();
         inputType = in.readInt();
         autofillType = in.readInt();
+        isWebField = in.readInt() != 0;
     }
 
     public static final Creator<Field> CREATOR = new Creator<Field>() {
@@ -105,5 +101,6 @@ public class Field implements Parcelable {
         dest.writeString(text);
         dest.writeInt(inputType);
         dest.writeInt(autofillType);
+        dest.writeInt(isWebField ? 1 : 0);
     }
 }

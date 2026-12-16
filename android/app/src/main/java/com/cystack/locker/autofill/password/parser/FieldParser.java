@@ -116,7 +116,6 @@ public class FieldParser {
     @Nullable
     public List<Field> getFillableItem(){
         if (fillable.isEmpty()) {
-            Log.d(TAG, "Not found any fill-able field");
             return null;
         }
         return fillable;
@@ -167,8 +166,6 @@ public class FieldParser {
             unknowType.add(field);
         }
 
-        Log.d(TAG, "fillable " + fillable.size());
-        Log.d(TAG, "unknownType fields size: " + unknowType.size());
 
 
         // If there is only 1 fillable item in the list and the type is Fill.FILL_TYPE PASSWORD
@@ -229,7 +226,6 @@ public class FieldParser {
 //            inputTypePassword = false;
 //        }
 
-        Log.d("inputTypePassword", String.valueOf(inputTypePassword));
 
         return inputTypePassword &&
                 !valueContainsAnyTerms(field.hint, ignoreSearchTerms) &&
@@ -289,7 +285,6 @@ public class FieldParser {
     @Nullable
     protected String inferHint(@Nullable String actualHint) {
         if (PasswordUtils.isNullOrWhiteSpace(actualHint)) return null;
-        Log.d(TAG, "inferHint:  " + actualHint);
         String hint = normalize(actualHint);
         if (hint.contains("label") || hint.contains("container")) return null;
 

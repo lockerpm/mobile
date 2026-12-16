@@ -33,7 +33,7 @@ internal class PasskeyUtils {
                 return keyFactory.generatePublic(keySpec)
             } catch (e: Exception) {
                 val hexString = keyBytes.joinToString("") { "%02x".format(it) }
-                Log.e("Fid2Service", "Failed to parse SPKI Key. Hex: $hexString", e)
+                Log.e("Fid2Service", "Failed to parse SPKI key", e)
                 throw IllegalArgumentException("Invalid SPKI key format.", e)
             }
         }

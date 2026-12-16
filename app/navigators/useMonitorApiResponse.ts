@@ -32,6 +32,7 @@ export const useMonitorApiResponse = (rootStore: RootStore) => {
           "login",
           "loginByPincode",
           "twoFA",
+          "socialSignupConsent",
           "forgotPassword",
           "signup",
           "signupPinCode",
