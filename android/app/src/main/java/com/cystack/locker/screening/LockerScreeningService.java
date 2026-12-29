@@ -15,14 +15,12 @@ public class LockerScreeningService extends CallScreeningService {
     public void onScreenCall(Call.Details callDetails) {
         int callDirection = callDetails.getCallDirection();
 
-        Log.d(TAG, "callDirection: " + callDirection);
         if (Call.Details.DIRECTION_INCOMING == callDirection) {
             String phoneNumber = null;
             if (callDetails.getHandle() != null) {
                 phoneNumber = callDetails.getHandle().getSchemeSpecificPart();
             }
 
-            Log.d(TAG, "onScreenCall: " + phoneNumber);
 
             if (phoneNumber != null) {
                 ScamService.lookup(this, phoneNumber);

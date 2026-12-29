@@ -571,6 +571,19 @@ const zh: Translations = {
     try_again: "請使用其他激活鏈接重試。",
     backHome: "返回主頁",
   },
+  social_consent: {
+    popup_title: "繼續之前",
+    popup_desc: "若要繼續，請閱讀並同意我們的服務條款與隱私權政策。",
+    screen_title: "建立帳戶",
+    screen_desc: "此電子郵件尚未擁有帳戶，您正在建立新的 Locker 帳戶。請閱讀並同意條款以繼續。",
+    agree_prefix: "我已閱讀並同意",
+    terms: "服務條款",
+    privacy: "隱私權政策",
+    keep_me_updated: "向我提供最新消息、活動與優惠資訊",
+    cancel: "取消",
+    continue_btn: "繼續",
+    create_account: "建立帳戶",
+  },
   login_email_code: {
     title: "檢查您的電子郵件以取得驗證碼",
     sub_title: {

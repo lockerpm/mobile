@@ -1,10 +1,12 @@
-import { AppScreenProps } from "@/navigators"
-import { Logger } from "@/utils/logger"
+import { useCallback } from "react"
 import { CommonActions, useNavigation } from "@react-navigation/native"
+
 import { useStores } from "app/models"
 import { useToast } from "app/services/utils"
 import { LockType } from "app/static/types"
-import { useCallback } from "react"
+
+import { AppScreenProps } from "@/navigators"
+import { Logger } from "@/utils/logger"
 
 /**
  * When authen success, requets users data and navigate to the next screen

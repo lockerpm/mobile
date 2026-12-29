@@ -18,6 +18,7 @@ import {
   RegisterRequest,
   SessionLoginRequest,
   SocialLoginRequest,
+  AgreeTermsRequest,
   UserIDType,
   UserLockerType,
   UserPlan,
@@ -268,8 +269,8 @@ export const UserModel = types
       return res
     },
 
-    registerByPinCode: async (otp: string, nonce: string) => {
-      const res = await idApi.pinCodeLogin(otp, nonce)
+    registerByPinCode: async (otp: string, nonce: string, fromSignUp = false) => {
+      const res = await idApi.pinCodeLogin(otp, nonce, fromSignUp)
       if (res.kind === "ok") {
         if (res.data.token) {
           const pmRes = await userApi.getPMToken(
@@ -388,6 +389,11 @@ export const UserModel = types
 
     socialLogin: async (payload: SocialLoginRequest) => {
       const res = await idApi.socialLogin(payload, self.deviceId)
+      return res
+    },
+
+    agreeTerms: async (ssoToken: string, payload: AgreeTermsRequest) => {
+      const res = await idApi.agreeTerms(ssoToken, payload)
       return res
     },
 
@@ -646,7 +652,7 @@ export const UserModel = types
     },
     // Passwordless (passkey PRF)
     getPasswordlessCredentials: async () => {
-      const res = await passwordlessApi.getPasswordlessCredentials(self.email)
+      const res = await passwordlessApi.getPasswordlessCredentials(self.apiToken, self.email)
       return res
     },
     createBackupCredential: async (payload: CreateBackupCredentialRequest) => {

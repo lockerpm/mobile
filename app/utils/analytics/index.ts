@@ -1,5 +1,10 @@
 import CookieManager from "@react-native-cookies/cookies"
-import { getAnalytics, logEvent, logScreenView } from "@react-native-firebase/analytics"
+import {
+  getAnalytics,
+  logEvent,
+  logScreenView,
+  setAnalyticsCollectionEnabled,
+} from "@react-native-firebase/analytics"
 import moment from "moment"
 import DeviceInfo from "react-native-device-info"
 
@@ -27,6 +32,46 @@ export enum AnalyticEvents {
   SCAM_LOOKUP = "scam_lookup",
   SCAM_DELETE_REPORT = "scam_delete_report",
   SCAM_ENABLE_CALLERID = "scam_enable_callerid",
+}
+
+/** Email domains (suffixes) of internal/test accounts excluded from GA. */
+const EXCLUDED_EMAIL_SUFFIXES = ["@cystack.net"]
+
+/**
+ * True when the email belongs to an internal/test account whose activity
+ * should not be sent to analytics. Comparison is case-insensitive.
+ */
+export const isAnalyticsExcludedEmail = (email: string | null | undefined): boolean => {
+  const normalized = email?.trim().toLowerCase() ?? ""
+  if (!normalized) {
+    return false
+  }
+  return EXCLUDED_EMAIL_SUFFIXES.some((suffix) => normalized.endsWith(suffix))
+}
+
+/** Email of the signed-in user (`user.email` in the root store), kept in sync by `syncAnalyticsCollection`. */
+let currentUserEmail = ""
+
+/**
+ * Internal/test accounts never send data to GA. `email` covers flows where the
+ * account is not in the store yet (e.g. right after registering).
+ */
+const isTrackingDisabled = (email?: string | null) =>
+  isAnalyticsExcludedEmail(currentUserEmail) || isAnalyticsExcludedEmail(email)
+
+/**
+ * Turns all GA collection (custom and automatic events such as session_start,
+ * user_engagement) off for internal/test accounts and back on for everyone else.
+ * The SDK persists this flag across launches, so it must be re-synced whenever
+ * the signed-in email changes, including logout.
+ */
+export const syncAnalyticsCollection = async (email: string | null | undefined) => {
+  currentUserEmail = email ?? ""
+  try {
+    await setAnalyticsCollectionEnabled(getAnalytics(), !isAnalyticsExcludedEmail(email))
+  } catch (e) {
+    Logger.error(`analytics.setAnalyticsCollectionEnabled failed: ${e}`)
+  }
 }
 
 export const setCookiesFromUrl = (url: string) => {
@@ -72,7 +117,10 @@ export const getCookies = async (name: string) => {
   return cookies[name]
 }
 
-export const logRegisterSuccessEvent = async () => {
+export const logRegisterSuccessEvent = async (email?: string) => {
+  if (isTrackingDisabled(email)) {
+    return
+  }
   const cookies = await getUtmCookies()
   const device_identifier = await DeviceInfo.getUniqueId()
   const analytics = getAnalytics()
@@ -84,6 +132,9 @@ export const logRegisterSuccessEvent = async () => {
 
 // Create master pw
 export const logCreateMasterPwEvent = async () => {
+  if (isTrackingDisabled()) {
+    return
+  }
   const cookies = await getUtmCookies()
   const device_identifier = await DeviceInfo.getUniqueId()
   const analytics = getAnalytics()
@@ -94,7 +145,7 @@ export const logCreateMasterPwEvent = async () => {
 }
 
 export const trackScreenView = (screenName: string) => {
-  if (__DEV__) {
+  if (__DEV__ || isTrackingDisabled()) {
     return
   }
   const analytics = getAnalytics()
@@ -105,6 +156,9 @@ export const trackScreenView = (screenName: string) => {
 }
 
 export const logFirebaseEvent = async (event: AnalyticEvents, email: string) => {
+  if (isTrackingDisabled(email)) {
+    return
+  }
   const device_identifier = await DeviceInfo.getUniqueId()
   const analytics = getAnalytics()
   await logEvent(analytics, event, {

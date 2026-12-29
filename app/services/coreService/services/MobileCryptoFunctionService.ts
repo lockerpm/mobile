@@ -328,17 +328,17 @@ export class MobileCryptoFunctionService implements CryptoFunctionService {
     })
   }
 
-  // TODO: replaced in react-native-crypto shim -> ignore
+  // Use the sync variant: the async one goes through a Nitro Promise that, in
+  // react-native-nitro-modules <0.37, could be read on the JS thread while the
+  // worker thread was still resolving it (SIGSEGV in JSIConverter<ArrayBuffer>::toJSI
+  // on Android). Filling a few dozen bytes with RAND_bytes is cheaper than the
+  // thread hop anyway.
   randomBytes(length: number): Promise<ArrayBuffer> {
-    return new Promise<ArrayBuffer>((resolve, reject) => {
-      crypto.randomBytes(length, (error, bytes) => {
-        if (error != null) {
-          reject(error)
-        } else {
-          resolve(this.toArrayBuffer(bytes))
-        }
-      })
-    })
+    try {
+      return Promise.resolve(this.toArrayBuffer(crypto.randomBytes(length)))
+    } catch (error) {
+      return Promise.reject(error)
+    }
   }
 
   private toNodeValue(value: string | ArrayBuffer): string | Buffer {

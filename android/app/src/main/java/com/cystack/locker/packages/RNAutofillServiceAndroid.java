@@ -41,23 +41,31 @@ public class RNAutofillServiceAndroid extends ReactContextBaseJavaModule {
 
 
     private static ArrayList<Field> _fields = null;
+    // Storage key of the quick-fill credential: full URI with scheme (https://domain or
+    // androidapp://package). Old entries stored under bare domain/package keys are no longer read.
     private static String _url = null;
 
-    public static PendingIntent intentForFillPassword(@NonNull Context context, ArrayList<Field> fields, String url) {
+    /**
+     * @param credentialKey storage key (https://domain or androidapp://package).
+     * @param displayValue  bare domain / package name, sent to JS as the "url" extra (search prefill).
+     */
+    public static PendingIntent intentForFillPassword(@NonNull Context context, ArrayList<Field> fields,
+            String credentialKey, String displayValue) {
         // store fillable field in Activity Static variable
-        _url = url;
+        _url = credentialKey;
         _fields = fields;
         Intent intent = new Intent(context, MainActivity.class);
         intent.putExtra("type", FILL_PASSWORD); //start app by autofill service
-        intent.putExtra("url", url);
+        intent.putExtra("url", displayValue);
         InternalLaunchToken.attach(context, intent);
         return PendingIntent.getActivity(context, 1001, intent,
                 PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    public static PendingIntent intentForQuickBarPassword(@NonNull Context context, ArrayList<Field> fields, String url, String id) {
+    public static PendingIntent intentForQuickBarPassword(@NonNull Context context, ArrayList<Field> fields,
+            String credentialKey, String id) {
         // store fillable field in Activity Static variable
-        _url = url;
+        _url = credentialKey;
         _fields = fields;
         Intent intent = new Intent(context, MainActivity.class);
         intent.putExtra("type", QUICK_BAR_PASSWORD); //start app by autofill service
@@ -93,13 +101,14 @@ public class RNAutofillServiceAndroid extends ReactContextBaseJavaModule {
                 PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT
         );
     }
-    public static Intent intentForSavePassword(@NonNull Context context, ArrayList<Field> fields, String url) {
-        _url = url;
+    public static Intent intentForSavePassword(@NonNull Context context, ArrayList<Field> fields,
+            String credentialKey, String displayValue) {
+        _url = credentialKey;
 
         Intent intent = new Intent(context, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra("type", SAVE_PASSWORD);  //start app with OnSaveRequest
-        intent.putExtra("url", url);
+        intent.putExtra("url", displayValue);
         for (Field field: fields) {
             int fillType = field.fillType;
             if (fillType == Field.FILL_TYPE_PASSWORD) {
@@ -236,12 +245,24 @@ public class RNAutofillServiceAndroid extends ReactContextBaseJavaModule {
 
     @ReactMethod
     public void removeLastItem() {
+        PasswordUtils.EnsureCredentialsStore(getReactApplicationContext());
         PasswordUtils.RemoveCredential(_url);
     }
 
     @ReactMethod
     public void useLastItem() {
+        PasswordUtils.EnsureCredentialsStore(getReactApplicationContext());
         AutofillItem data = PasswordUtils.GetCredential(_url);
+        if (data == null) {
+            // Nothing stored under this key (store not readable or item removed): cancel the
+            // autofill authentication instead of crashing on a null item.
+            Activity currentActivity = getCurrentActivity();
+            if (currentActivity != null) {
+                currentActivity.setResult(Activity.RESULT_CANCELED);
+                currentActivity.finish();
+            }
+            return;
+        }
         buildResponse(data);
     }
 
@@ -259,6 +280,7 @@ public class RNAutofillServiceAndroid extends ReactContextBaseJavaModule {
             Dataset response = PasswordUtils.BuildUnlockDataset(_fields, data, presentation);
 
             if (!data.getId().isEmpty()) {
+                PasswordUtils.EnsureCredentialsStore(getReactApplicationContext());
                 PasswordUtils.SetCredential(_url, data);
             }
 

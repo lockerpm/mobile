@@ -30,16 +30,13 @@ public class LockerAutoFillService extends AutofillService {
 
     @Override
     public void onConnected() {
-        Log.d(TAG, "onConnected()");
         super.onConnected();
         ReactHost host = ((ReactApplication) this.getApplicationContext()).getReactHost();
 //        ReactInstanceManager manager = host.getCurrentReactContext();
         if (host != null) {
             ReactContext reactContext = host.getCurrentReactContext();
-            Log.d("LockerAutoFillService", "onConnected" + reactContext);
 
             if (reactContext instanceof ReactApplicationContext) {
-                Log.d("LockerAutoFillService", "reactContext instanceof ReactApplicationContext");
                 AutofillDataKeychain keyStore = new AutofillDataKeychain((ReactApplicationContext) reactContext);
                 if (keyStore.isLoggedInPw) {
                     PasswordUtils.InitCredentialsStore(getBaseContext(), keyStore.email, keyStore.hashPass);
@@ -47,7 +44,6 @@ public class LockerAutoFillService extends AutofillService {
                     PasswordUtils.RemoveAllCredential();
                 }
             }  else {
-                Log.d("LockerAutoFillService", "reactContext is not instanceof ReactApplicationContext");
                 PasswordUtils.RemoveAllCredential();
             }
         }
@@ -56,21 +52,29 @@ public class LockerAutoFillService extends AutofillService {
     @Override
     public void onFillRequest(@NonNull FillRequest request, @NonNull CancellationSignal cancellationSignal,
             @NonNull FillCallback callback) {
-        Log.d(TAG, "onFillRequest()");
 
-        Parser.Result parseResult = new Parser(request).Parse();
+        // onConnected may have run before React Native started, leaving the quick-fill store closed.
+        if (!PasswordUtils.IsCredentialsStoreReady()) {
+            ReactHost host = ((ReactApplication) this.getApplicationContext()).getReactHost();
+            ReactContext reactContext = host != null ? host.getCurrentReactContext() : null;
+            if (reactContext instanceof ReactApplicationContext) {
+                PasswordUtils.EnsureCredentialsStore((ReactApplicationContext) reactContext);
+            }
+        }
+
+        Parser.Result parseResult = new Parser(request).Parse(this);
 
         ArrayList<Field> fields = (ArrayList<Field>) parseResult.getFillable();
-        String domain = parseResult.getDomain();
+        String credentialKey = parseResult.getCredentialKey();
+        String displayValue = parseResult.getDisplayValue();
 
-        if (fields == null || fields.isEmpty() || PasswordUtils.BlacklistedUris.contains(domain)) {
-            Log.d(TAG, "No autofill hints found");
+        if (credentialKey == null || fields == null || fields.isEmpty() || parseResult.isBlacklisted()) {
             callback.onSuccess(null);
             return;
         }
 
         // Create response...
-        FillResponse.Builder response = PasswordUtils.BuildFillResponse(fields, request, domain, this);
+        FillResponse.Builder response = PasswordUtils.BuildFillResponse(fields, request, credentialKey, displayValue, this);
 
         // add save info
         PasswordUtils.AddSaveInfo(request, response, fields, parseResult.getPackageName());
@@ -80,16 +84,16 @@ public class LockerAutoFillService extends AutofillService {
 
     @Override
     public void onSaveRequest(@NonNull SaveRequest request, @NonNull SaveCallback callback) {
-        Log.d(TAG, "onSaveRequest()");
 
-        Parser.Result parseResult = new Parser(request).Parse();
+        Parser.Result parseResult = new Parser(request).Parse(this);
         ArrayList<Field> fields = (ArrayList<Field>) parseResult.getFillable();
-        String domain = parseResult.getDomain();
+        String credentialKey = parseResult.getCredentialKey();
+        String displayValue = parseResult.getDisplayValue();
 
-        if (fields == null || fields.isEmpty() || PasswordUtils.BlacklistedUris.contains(domain)) {
+        if (credentialKey == null || fields == null || fields.isEmpty() || parseResult.isBlacklisted()) {
             callback.onSuccess();
             return;
         }
-        startActivity(RNAutofillServiceAndroid.intentForSavePassword(this, fields, domain));
+        startActivity(RNAutofillServiceAndroid.intentForSavePassword(this, fields, credentialKey, displayValue));
     }
 }

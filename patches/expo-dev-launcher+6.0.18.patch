@@ -1,0 +1,25 @@
+diff --git a/node_modules/expo-dev-launcher/android/src/main/java/expo/modules/devlauncher/react/activitydelegates/DevLauncherReactActivityNOPDelegate.kt b/node_modules/expo-dev-launcher/android/src/main/java/expo/modules/devlauncher/react/activitydelegates/DevLauncherReactActivityNOPDelegate.kt
+index b8d2bc15..bbc8d33a 100644
+--- a/node_modules/expo-dev-launcher/android/src/main/java/expo/modules/devlauncher/react/activitydelegates/DevLauncherReactActivityNOPDelegate.kt
++++ b/node_modules/expo-dev-launcher/android/src/main/java/expo/modules/devlauncher/react/activitydelegates/DevLauncherReactActivityNOPDelegate.kt
+@@ -3,6 +3,7 @@ package expo.modules.devlauncher.react.activitydelegates
+ import android.content.Intent
+ import android.content.res.Configuration
+ import android.os.Bundle
++import android.view.KeyEvent
+ import com.facebook.react.ReactActivity
+ import com.facebook.react.ReactActivityDelegate
+ 
+@@ -18,4 +19,12 @@ open class DevLauncherReactActivityNOPDelegate(activity: ReactActivity) :
+   override fun onWindowFocusChanged(hasFocus: Boolean) {}
+   override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {}
+   override fun onConfigurationChanged(newConfig: Configuration) {}
++
++  // No ReactDelegate exists in this NOP state; the base implementations would throw an NPE
++  // (e.g. onUserLeaveHint when an activity started via a PendingIntent is redirected to the launcher).
++  override fun onUserLeaveHint() {}
++  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {}
++  override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = false
++  override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = false
++  override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean = false
+ }

@@ -70,10 +70,8 @@ public class ScamService extends Service {
 
 
     private static @Nullable String getLabelForNumber(Context context, String phoneNumber) {
-        Log.d("CallerIdService", "getLabelForNumber for: " + phoneNumber);
         try {
             String normalized = normalizePhoneNumber(phoneNumber);
-            Log.d("CallerIdService", "Normalized phone: " + normalized);
             
             String dbPath = context.getDatabasePath("callerid.db").getPath();
             SQLiteDatabase db = SQLiteDatabase.openDatabase(dbPath, null, SQLiteDatabase.OPEN_READONLY);
@@ -89,7 +87,6 @@ public class ScamService extends Service {
                 // Get localized string from resources
                 label = getLocalizedLabel(context, typeKey);
 
-                Log.d("CallerIdService", label + " " + typeKey);
             }
 
             cursor.close();

@@ -39,7 +39,7 @@ export const SignUpWithPinCode: FC<SignUpScreenProps<"signupPinCode">> = observe
     const submitOTP = useCallback(
       async (code: string) => {
         setIsLoading(true)
-        const res = await user.registerByPinCode(code, nonce.current)
+        const res = await user.registerByPinCode(code, nonce.current, true)
         if (res.kind === "ok") {
           if ("access_token" in res.data) {
             setApiTokens(res.data.access_token)

@@ -3,7 +3,7 @@ import { ImageStyle } from "react-native"
 
 import { ImageIcon } from "@/components/cores"
 import Config from "@/config"
-import { useHelper, useSocialLogin } from "@/services/hook"
+import { SocialLoginCallbacks, useHelper, useSocialLogin } from "@/services/hook"
 import { getUrlParameterByName } from "@/utils/utils"
 
 import { WebViewModal } from "./WebviewModal"
@@ -12,10 +12,7 @@ const redirectUri = "https://id.locker.io/callback"
 
 const scopes = ["openid", "https://graph.microsoft.com/user.read"]
 
-type Props = {
-  setIsLoading: (val: boolean) => void
-  onLoggedIn: (newUser: boolean, token: string) => void
-}
+type Props = SocialLoginCallbacks
 
 export const MicrosoftLogin = (props: Props) => {
   const [isOpenWebView, setIsOpenWebView] = useState(false)

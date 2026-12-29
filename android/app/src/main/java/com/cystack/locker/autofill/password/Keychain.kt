@@ -11,15 +11,23 @@ import com.oblador.keychain.resultHandler.ResultHandlerNonInteractive
 
 class Keychain(reactContext: ReactApplicationContext) {
     private val LOG_TAG = "CystackKeychain"
-    private val SERVICE = "W7S57TNBH5.com.cystack.lockerapp.info"
+    companion object {
+        private const val SHARED_SERVICE = "W7S57TNBH5.com.cystack.lockerapp"
+
+        /** User info written by JS (KeychainProtobufService.saveUserInfo): base64 protobuf. */
+        const val USER_INFO_PROTO_SERVICE = "$SHARED_SERVICE.info.proto"
+
+        /** Legacy user info (JSON), written by app versions before the protobuf migration. */
+        const val USER_INFO_LEGACY_JSON_SERVICE = "$SHARED_SERVICE.info"
+    }
 
     private val cipherStorage: CipherStorage = CipherStorageKeystoreAesGcm(reactContext, false)
     private val prefsStorage: DataStorePrefsStorage = DataStorePrefsStorage.getInstance(reactContext)
 
     /** Try to decrypt with provided storage. */
-    fun getGenericPassword(): String? {
+    fun getGenericPassword(service: String): String? {
         try {
-            val resultSet = prefsStorage.getEncryptedEntry(SERVICE)
+            val resultSet = prefsStorage.getEncryptedEntry(service)
             if (resultSet == null) {
                 return null
             }
@@ -27,7 +35,7 @@ class Keychain(reactContext: ReactApplicationContext) {
             val handler = ResultHandlerNonInteractive()
             cipherStorage.decrypt(
                 handler,
-                SERVICE,
+                service,
                 resultSet.username!!,
                 resultSet.password!!,
                 SecurityLevel.ANY

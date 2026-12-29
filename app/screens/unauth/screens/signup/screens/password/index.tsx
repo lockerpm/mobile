@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback, FC } from "react"
 import { BackHandler, TouchableOpacity, View, StyleSheet } from "react-native"
-import { useStores } from "app/models"
+import { CommonActions } from "@react-navigation/native"
+import { observer } from "mobx-react-lite"
+
 import { Screen, Text, Button, TextInput, Logo, Header } from "app/components/cores"
 import {
   SocialLogin,
@@ -9,16 +11,17 @@ import {
   SetLanguage,
   RecaptchaCheckerRef,
 } from "app/components/utils"
-import { getCookies, logRegisterSuccessEvent } from "app/utils/analytics"
-import { validateEmail } from "app/utils/utils"
-import { observer } from "mobx-react-lite"
+import { useStores } from "app/models"
 import { SignUpScreenProps } from "app/navigators"
 import { useToast } from "app/services/utils"
-import { CommonActions } from "@react-navigation/native"
-import { useLoggedIn } from "../../../hook/useLoggedIn"
-import { useAppTheme } from "@/utils/useAppTheme"
+import { getCookies, logRegisterSuccessEvent } from "app/utils/analytics"
+import { validateEmail } from "app/utils/utils"
+
 import { useAppLocale } from "@/i18n"
 import { openPrivacyPolicy, openTerms } from "@/utils/openLinkInBrowser"
+import { useAppTheme } from "@/utils/useAppTheme"
+
+import { useLoggedIn } from "../../../hook/useLoggedIn"
 
 export const SignUpWithPassword: FC<SignUpScreenProps<"signupPassword">> = observer(
   ({ navigation, route: { params } }) => {
@@ -81,7 +84,7 @@ export const SignUpWithPassword: FC<SignUpScreenProps<"signupPassword">> = obser
       })
       setIsLoading(false)
       if (res.kind === "ok") {
-        logRegisterSuccessEvent()
+        logRegisterSuccessEvent(email)
         notifyTx("success", "signup:signup_successful")
         navigateLogin()
       } else {

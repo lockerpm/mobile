@@ -594,6 +594,21 @@ const vi: Translations = {
     try_again: "Vui lòng thử lại với liên kết kích hoạt khác.",
     backHome: "Quay lại trang chủ",
   },
+  social_consent: {
+    popup_title: "Trước khi tiếp tục",
+    popup_desc:
+      "Để tiếp tục, vui lòng đọc và đồng ý với Điều khoản dịch vụ và Chính sách bảo mật của chúng tôi.",
+    screen_title: "Tạo tài khoản",
+    screen_desc:
+      "Email này chưa có tài khoản, bạn đang tạo một tài khoản Locker mới. Vui lòng đọc và đồng ý với các điều khoản để tiếp tục.",
+    agree_prefix: "Tôi đã đọc và đồng ý với",
+    terms: "Điều khoản dịch vụ",
+    privacy: "Chính sách bảo mật",
+    keep_me_updated: "Cập nhật cho tôi về tin tức, sự kiện và ưu đãi",
+    cancel: "Hủy bỏ",
+    continue_btn: "Tiếp tục",
+    create_account: "Tạo tài khoản",
+  },
   login_email_code: {
     title: "Kiểm tra email của bạn để lấy mã xác minh",
     sub_title: {

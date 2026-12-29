@@ -1,0 +1,64 @@
+diff --git a/node_modules/react-native-nitro-modules/cpp/core/Promise.hpp b/node_modules/react-native-nitro-modules/cpp/core/Promise.hpp
+--- a/node_modules/react-native-nitro-modules/cpp/core/Promise.hpp
++++ b/node_modules/react-native-nitro-modules/cpp/core/Promise.hpp
+@@ -231,6 +231,7 @@ public:
+    */
+   [[nodiscard]]
+   inline bool isResolved() const noexcept {
++    std::unique_lock lock(_mutex);
+     return std::holds_alternative<TResult>(_state);
+   }
+   /**
+@@ -238,6 +239,7 @@ public:
+    */
+   [[nodiscard]]
+   inline bool isRejected() const noexcept {
++    std::unique_lock lock(_mutex);
+     return std::holds_alternative<std::exception_ptr>(_state);
+   }
+   /**
+@@ -245,6 +247,7 @@ public:
+    */
+   [[nodiscard]]
+   inline bool isPending() const noexcept {
++    std::unique_lock lock(_mutex);
+     return std::holds_alternative<std::monostate>(_state);
+   }
+ 
+@@ -258,7 +261,8 @@ private:
+   std::variant<std::monostate, TResult, std::exception_ptr> _state;
+   std::vector<OnResolvedFunc> _onResolvedListeners;
+   std::vector<OnRejectedFunc> _onRejectedListeners;
+-  std::mutex _mutex;
++  // PATCH: mutable + recursive so const state getters can lock (fixes JS-thread vs ThreadPool data race on _state)
++  mutable std::recursive_mutex _mutex;
+ };
+ 
+ // Specialization for void
+@@ -301,20 +305,24 @@ public:
+ 
+ public:
+   inline bool isResolved() const noexcept {
++    std::unique_lock lock(_mutex);
+     return _isResolved;
+   }
+   inline bool isRejected() const noexcept {
++    std::unique_lock lock(_mutex);
+     return _error != nullptr;
+   }
+   inline bool isPending() const noexcept {
+-    return !isResolved() && !isRejected();
++    std::unique_lock lock(_mutex);
++    return !_isResolved && _error == nullptr;
+   }
+ 
+ private:
+   void didFinish() noexcept;
+ 
+ private:
+-  std::mutex _mutex;
++  // PATCH: mutable + recursive so const state getters can lock
++  mutable std::recursive_mutex _mutex;
+   bool _isResolved = false;
+   std::exception_ptr _error;
+   std::vector<OnResolvedFunc> _onResolvedListeners;

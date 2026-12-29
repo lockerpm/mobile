@@ -109,6 +109,9 @@ export type LoginRoute = {
         type: "pincode"
         credential: User2FAPincodeConfig
       }
+  // Social account must agree to Terms of Service.
+  // No params on purpose: the pending SSO token is kept in memory only.
+  socialSignupConsent: undefined
 }
 
 export type LoginScreenProps<T extends keyof LoginRoute> = CompositeScreenProps<

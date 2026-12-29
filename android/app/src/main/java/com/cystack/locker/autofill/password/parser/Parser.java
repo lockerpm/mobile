@@ -1,6 +1,8 @@
 package com.cystack.locker.autofill.password.parser;
 
 import android.app.assist.AssistStructure;
+import android.content.ComponentName;
+import android.content.Context;
 import android.os.Build;
 import android.service.autofill.FillContext;
 import android.service.autofill.FillRequest;
@@ -14,7 +16,9 @@ import androidx.annotation.RequiresApi;
 
 import com.cystack.locker.autofill.password.PasswordUtils;
 import com.cystack.locker.autofill.password.Field;
+import com.cystack.locker.autofill.password.TrustedBrowsers;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -28,15 +32,15 @@ public class Parser {
     private final AssistStructure structure;
     private Result result;
     private String packageName;
-    private String domain;
-    private String uri;
+    private String webDomain;
+    private String webScheme;
+    private final List<Field> collectedFields = new ArrayList<>();
 
     public FieldParser fieldParser = new FieldParser();
 
     public Parser(FillRequest request )
     {
         List<FillContext> fillContexts = request.getFillContexts();
-        Log.d(TAG, "getLatestAssistStructure: " + fillContexts.size());
         this.structures = fillContexts.stream()
                 .map(FillContext::getStructure)
                 .collect(Collectors.toList());
@@ -46,7 +50,6 @@ public class Parser {
     public Parser(SaveRequest request )
     {
         List<FillContext> fillContexts = request.getFillContexts();
-        Log.d(TAG, "getLatestAssistStructure: " + fillContexts.size());
         this.structures = fillContexts.stream()
                 .map(FillContext::getStructure)
                 .collect(Collectors.toList());
@@ -54,55 +57,61 @@ public class Parser {
     }
 
 
-    public Result Parse() {
+    /**
+     * Parse the latest structure.
+     *
+     * <p>Identity comes only from system-provided data: the package is
+     * {@code structure.getActivityComponent().getPackageName()}; a web domain is only trusted when
+     * that package is a verified browser (see {@link TrustedBrowsers}). Fields are partitioned so
+     * that web-domain matches fill only web fields and package matches fill only native fields.
+     */
+    public Result Parse(Context context) {
         result = new Result();
-//        for (AssistStructure structure : structures) {
-//            for(int i = 0 ; i < structure.getWindowNodeCount() ; i++) {
-//                AssistStructure.WindowNode node = structure.getWindowNodeAt(i);
-//                if (i == 0)
-//                {
-//                    this.packageName = getTitlePackage(node);
-//                }
-//                ParseNode(node.getRootViewNode());
-//            }
-//        }
+
+        ComponentName component = structure.getActivityComponent();
+        this.packageName = component != null ? component.getPackageName() : null;
+
         for(int i = 0 ; i < structure.getWindowNodeCount() ; i++) {
             AssistStructure.WindowNode node = structure.getWindowNodeAt(i);
-            if (i == 0)
-            {
-                this.packageName = getTitlePackage(node);
-            }
-            ParseNode(node.getRootViewNode());
+            ParseNode(node.getRootViewNode(), false);
         }
-
 
         if (!PasswordUtils.isNullOrWhiteSpace(packageName)){
             result.packageName = packageName;
         }
 
-        if (!PasswordUtils.isNullOrWhiteSpace(domain)){
-            result.domain = domain;
-        }
-        if (!PasswordUtils.isNullOrWhiteSpace(uri)){
-            result.uri = uri;
+        boolean trustedBrowser = !PasswordUtils.isNullOrWhiteSpace(packageName)
+                && !PasswordUtils.isNullOrWhiteSpace(webDomain)
+                && TrustedBrowsers.isTrustedBrowser(context, packageName);
+
+        RequestIdentity identity = RequestIdentity.decide(packageName, webDomain, webScheme, trustedBrowser);
+        result.identity = identity;
+
+        if (identity == null) {
+            // No system-provided package: never fill.
+            result.fillable = null;
+            return result;
         }
 
-        // get fillable item
+        // get fillable item, only from the partition matching the identity
+        for (Field field : RequestIdentity.filterFields(collectedFields, identity.isWeb)) {
+            fieldParser.addField(field);
+        }
         fieldParser.parser();
         result.fillable = fieldParser.getFillableItem();
 
 
-        Log.d(TAG, String.format("packageName: %s, domain: %s, uri: %s",
-                result.packageName,
-                result.domain,
-                result.uri
-        ));
-
         return result;
     }
 
-    private void ParseNode(AssistStructure.ViewNode node){
-        setPackageAndDomain(node);
+    private void ParseNode(AssistStructure.ViewNode node, boolean parentInsideWeb){
+        recordWebDomain(node);
+        boolean insideWeb = RequestIdentity.computeInsideWeb(
+                parentInsideWeb,
+                node.getHtmlInfo() != null,
+                node.getWebDomain(),
+                node.getClassName());
+
         // First try the explicit autofill hints...
         boolean haveAutofillHints = node.getAutofillHints() != null && node.getAutofillHints().length > 0;
         boolean isEditText = node.getClassName() != null && (node.getClassName().contains("EditText") || node.getClassName().contains("AutoCompleteTextView"));
@@ -123,105 +132,55 @@ public class Parser {
 
         boolean isEditable = (isInputType || isEditText || isInputTag || haveAutofillHints);
 
-        Log.d(TAG, String.format("id: %s, hints: %s, text: %s,  inputType: %d, isEditText: %b, isInputTag: %b, haveAutofillHints: %b, isEditable: %b",
-                node.getIdEntry(),
-                Arrays.toString(node.getAutofillHints()),
-                node.getText(),
-                inputType,
-                isEditText,
-                isInputTag,
-                haveAutofillHints,
-                isEditable
-        ));
+        // Never log node text: it can hold credentials.
 
         if (isEditable) {
-            fieldParser.addField(new Field(node));
+            collectedFields.add(new Field(node, insideWeb));
         }
         for (int i = 0; i < node.getChildCount(); i++)
         {
-            ParseNode(node.getChildAt(i));
+            ParseNode(node.getChildAt(i), insideWeb);
         }
     }
 
-    public void dumpStructure(AssistStructure structure) {
-        for (int i = 0; i < structure.getWindowNodeCount(); i++) {
-            AssistStructure.ViewNode root = structure.getWindowNodeAt(i).getRootViewNode();
-            dumpNodeRecursive(root, 0);
-        }
-    }
-
-    private void dumpNodeRecursive(AssistStructure.ViewNode node, int depth) {
-        String indent = new String(new char[depth]).replace('\0', '-');
-        Log.d("DUMP", indent + "Class: " + node.getClassName()
-                + ", ID: " + node.getIdEntry()
-                + ", Hints: " + Arrays.toString(node.getAutofillHints())
-                + ", Text: " + node.getText()
-                + ", package" + node.getIdPackage()
-                + ", Hint" + node.getHint()
-                + ", getWebDomain" + node.getWebDomain()
-        );
-
-        for (int i = 0; i < node.getChildCount(); i++) {
-            dumpNodeRecursive(node.getChildAt(i), depth + 1);
-        }
-    }
-
-    private void setPackageAndDomain(AssistStructure.ViewNode node)
+    // Records the first web domain in the tree. It is only used if the requesting package is a
+    // trusted browser (decided in Parse). Package identity is never taken from view content.
+    private void recordWebDomain(AssistStructure.ViewNode node)
     {
-        if (PasswordUtils.isNullOrWhiteSpace(packageName) && !PasswordUtils.isNullOrWhiteSpace(node.getIdPackage())) {
-            packageName = node.getIdPackage();
-        }
-        if (PasswordUtils.isNullOrWhiteSpace(domain) && !PasswordUtils.isNullOrWhiteSpace(node.getWebDomain())) {
-            String scheme = "http";
+        if (PasswordUtils.isNullOrWhiteSpace(webDomain) && !PasswordUtils.isNullOrWhiteSpace(node.getWebDomain())) {
+            webDomain = node.getWebDomain();
+            webScheme = null;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                scheme = node.getWebScheme();
+                webScheme = node.getWebScheme();
             }
+        }
+    }
 
-            if (!PasswordUtils.isNullOrWhiteSpace(node.getWebDomain())){
-                domain = node.getWebDomain();
-                uri = String.format("%s://%s", scheme, node.getWebDomain());
-            }
-        }
-    }
-    @Nullable
-    private String getTitlePackage(AssistStructure.WindowNode node)
-    {
-        if (node != null && !PasswordUtils.isNullOrWhiteSpace((String) node.getTitle()))
-        {
-            int slashPosition = ((String) node.getTitle()).indexOf('/');
-            if (slashPosition > -1)
-            {
-                String packageId = ((String) node.getTitle()).substring(0, slashPosition);
-                if (packageId.contains("."))
-                {
-                    return packageId;
-                }
-            }
-        }
-        return null;
-    }
     public static class Result {
         String packageName;
-        String domain;
-        String uri;
+        RequestIdentity identity;
         List<Field> fillable;
 
         @Nullable
-        public String getUri() {
-            if (!PasswordUtils.isNullOrWhiteSpace(uri)) {
-                return uri;
-            } else if (!PasswordUtils.isNullOrWhiteSpace(packageName)){
-                return String.format("%s://%s", "androidapp", packageName);
-            }
-            return null;
+        public RequestIdentity getIdentity() {
+            return identity;
         }
+        /** Storage key for the quick-fill credential (https://domain or androidapp://package). */
         @Nullable
-        public String getDomain() {
-            return !PasswordUtils.isNullOrWhiteSpace(domain) ? domain : packageName;
+        public String getCredentialKey() {
+            return identity != null ? identity.credentialKey : null;
+        }
+        /** Bare value passed to JS as the "url" extra (domain or package name). */
+        @Nullable
+        public String getDisplayValue() {
+            return identity != null ? identity.displayValue : null;
         }
         @Nullable
         public String getPackageName() {
             return packageName;
+        }
+        public boolean isBlacklisted() {
+            return identity == null || identity.isBlacklisted(PasswordUtils.BlacklistedUris);
         }
         public  List<Field> getFillable() {
             return fillable;

@@ -1,10 +1,12 @@
-import { Logger } from "@/utils/logger"
+import { useCallback } from "react"
+import { Passkey, PasskeyCreateResult } from "react-native-passkey"
+
 import { useStores } from "app/models"
 import { useToast } from "app/services/utils"
 import { getCookies, logRegisterSuccessEvent } from "app/utils/analytics"
 import { credentialCreationOptions, publicKeyCredentialWithAttestation } from "app/utils/passkey"
-import { useCallback } from "react"
-import { Passkey, PasskeyCreateResult } from "react-native-passkey"
+
+import { Logger } from "@/utils/logger"
 
 type PasskeyRegistrationParams = {
   setIsLoading: (val: boolean) => void
@@ -50,7 +52,7 @@ export const useSignupWebauth = ({
           })
           setIsLoading(false)
           if (res.kind === "ok") {
-            logRegisterSuccessEvent()
+            logRegisterSuccessEvent(email)
             notifyTx("success", "signup:signup_successful")
             navigateLogin()
           } else {

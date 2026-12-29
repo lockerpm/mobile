@@ -57,6 +57,7 @@ export type CreateBackupCredentialRequest = {
   fd_transports: string[]
   key: string
   master_password_hash: string
+  main_master_password_hash: string
   name: string
   type: "prf"
   kdf: KdfType

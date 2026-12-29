@@ -11,13 +11,16 @@ class PasswordlessApi {
   private api: Api = api
 
   /**
-   * Public endpoint, can be called before login (used by lock screen in later phases).
-   * Shared auth headers are left untouched, some calls rely on them (e.g. businessLoginMethod)
+   * Called before the vault is unlocked (lock screen passkey unlock), so it is authorized with the
+   * account token only. The session token is dropped: it may be stale while the vault is locked
    */
   async getPasswordlessCredentials(
+    apiToken: string,
     email: string
   ): Promise<{ kind: "ok"; data: PasswordlessCredentialResponse } | GeneralApiProblem> {
     try {
+      this.api.apisauce.setHeader("Authorization", `Bearer ${apiToken}`)
+      this.api.apisauce.deleteHeader("Locker-Session-Token")
       const response: ApiResponse<any> = await this.api.apisauce.get(
         "/v3/cystack_platform/pm/passwordless/credential",
         { email }

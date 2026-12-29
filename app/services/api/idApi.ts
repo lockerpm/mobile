@@ -7,6 +7,7 @@ import {
   UseLoginMethod,
   LoginResult,
   SocialLogin,
+  AgreeTermsRequest,
   WebauthCredential,
   OnPremisePreloginData,
   AuthPasskeyRequest,
@@ -143,6 +144,35 @@ class IdApi {
       return { kind: "ok", data }
     } catch (e) {
       Logger.error("socialLogin", e)
+      return { kind: "bad-data" }
+    }
+  }
+
+  // Agree to Terms of Service for an account that is not activated yet.
+  // `ssoToken` is the token just returned by /v3/sso/auth/social; it is sent
+  // per-request so it never lands in the shared apisauce headers.
+  async agreeTerms(
+    ssoToken: string,
+    payload: AgreeTermsRequest
+  ): Promise<{ kind: "ok" } | GeneralApiProblem> {
+    try {
+      this.api.apisauce.deleteHeader("Authorization")
+      this.api.apisauce.deleteHeader("Locker-Session-Token")
+
+      // make the api call
+      const response: ApiResponse<any> = await this.api.apisauce.put("/v3/sso/me/term", payload, {
+        headers: { Authorization: `Bearer ${ssoToken}` },
+      })
+
+      // the typical ways to die when calling an api
+      if (!response.ok) {
+        const problem = getGeneralApiProblem(response)
+        if (problem) return problem
+      }
+
+      return { kind: "ok" }
+    } catch (e) {
+      Logger.error("agreeTerms", e)
       return { kind: "bad-data" }
     }
   }
@@ -321,7 +351,8 @@ class IdApi {
   // Resend login pin code via email
   async pinCodeLogin(
     otp: string,
-    nonce: string
+    nonce: string,
+    fromSignUp = false
   ): Promise<
     | {
         kind: "ok"
@@ -331,10 +362,19 @@ class IdApi {
   > {
     try {
       // make the api call
-      const response: ApiResponse<any> = await this.api.apisauce.post("/v3/sso/auth/code", {
-        code: otp,
-        nonce,
-      })
+      const response: ApiResponse<any> = await this.api.apisauce.post(
+        "/v3/sso/auth/code",
+        fromSignUp
+          ? {
+              code: otp,
+              nonce,
+              agree_terms: true,
+            }
+          : {
+              code: otp,
+              nonce,
+            }
+      )
       // the typical ways to die when calling an api
       if (!response.ok) {
         const problem = getGeneralApiProblem(response)
