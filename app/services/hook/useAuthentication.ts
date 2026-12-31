@@ -119,6 +119,10 @@ export function useAuthentication() {
     await cryptoService.setKey(keyConfig.key)
     await cryptoService.setKeyHash(keyConfig.keyHash, true)
     await cryptoService.setEncKey(res.data.key)
+    // Drop the stored pairs first: the server may have cleared the post-quantum one since (password
+    // reset), and `setEncPrivateKey` ignores null. A leftover would wrap new share keys to a dead
+    // key and stop a new pair from being created.
+    await cryptoService.clearKeyPair()
     await cryptoService.setEncPrivateKey(res.data.private_key)
     await cryptoService.setEncPrivateKey(res.data.pq_private_key, AsymmetricKeyType.MlKem768P384)
     // setup service offline
