@@ -1,3 +1,4 @@
+export { AsymmetricKeyType } from './asymmetricKeyType';
 export { CipherType } from './cipherType';
 export { DeviceType } from './deviceType';
 export { EncryptionType } from './encryptionType';

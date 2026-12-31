@@ -24,7 +24,7 @@ export const ConfirmYourShareScreen: FC<ShareScreenProps<"confirmYourShare">> = 
   }) => {
     const { cipherStore } = useStores()
     const { themed } = useAppTheme()
-    const { confirmShareCipher } = useCipherData()
+    const { confirmShareCipher, syncProfile } = useCipherData()
 
     // --------------- PARAMS ----------------
 
@@ -39,11 +39,17 @@ export const ConfirmYourShareScreen: FC<ShareScreenProps<"confirmYourShare">> = 
 
     const handleConfirmShare = async () => {
       setIsLoading(true)
+      // The server can't tell if the key given to a new member is outdated, so load it first
+      const profileRes = await syncProfile()
+      if (profileRes.kind !== "ok") {
+        setIsLoading(false)
+        return
+      }
       await Promise.all(
         members.map(async (member) => {
           const publicKeyRes = await cipherStore.getSharingPublicKey(member.email)
           if (publicKeyRes.kind === "ok") {
-            await confirmShareCipher(organizationId, member.id, publicKeyRes.data.public_key)
+            await confirmShareCipher(organizationId, member.id, publicKeyRes.data)
           }
         })
       )

@@ -26,7 +26,7 @@ import { Card } from "../models/domain/card"
 import { Cipher } from "../models/domain/cipher"
 import Domain from "../models/domain/domainBase"
 import { EncArrayBuffer } from "../models/domain/encArrayBuffer"
-import { EncString } from "../models/domain/encString"
+import { DECRYPT_ERROR, EncString } from "../models/domain/encString"
 import { Field } from "../models/domain/field"
 import { Identity } from "../models/domain/identity"
 import { Login } from "../models/domain/login"
@@ -122,8 +122,10 @@ export class CipherService implements CipherServiceAbstraction {
       if (originalCipher == null) {
         originalCipher = await this.get(model.id)
       }
-      if (originalCipher != null) {
-        const existingCipher = await originalCipher.decrypt()
+      const existingCipher = originalCipher != null ? await originalCipher.decrypt() : null
+      // After a share key rotation, the stored copy can't be decrypted until the next sync. Then
+      // keep the history the model already has.
+      if (existingCipher?.name != null && existingCipher.name !== DECRYPT_ERROR) {
         model.passwordHistory = existingCipher.passwordHistory || []
         if (
           (model.type === CipherType.Login && existingCipher.type === CipherType.Login) ||
@@ -193,6 +195,7 @@ export class CipherService implements CipherServiceAbstraction {
         throw new Error("Cannot encrypt cipher for organization. No key.")
       }
     }
+    cipher.keyId = await this.getShareKeyId(cipher.organizationId, key)
     await Promise.all([
       this.encryptObjProperty(
         model,
@@ -216,6 +219,22 @@ export class CipherService implements CipherServiceAbstraction {
     ])
 
     return cipher
+  }
+
+  // The ID of the key a shared cipher is encrypted with, for the server's stale key check.
+  // None for the user's own key: a cipher leaving a share is encrypted with it.
+  private async getShareKeyId(
+    organizationId: string,
+    key: SymmetricCryptoKey | undefined
+  ): Promise<string | null> {
+    if (organizationId == null || key == null) {
+      return null
+    }
+    const userKey = await this.cryptoService.getEncKey()
+    if (userKey != null && userKey.keyB64 === key.keyB64) {
+      return null
+    }
+    return this.cryptoService.getShareKeyId(key)
   }
 
   async encryptAttachments(

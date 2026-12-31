@@ -3,7 +3,7 @@ import DeviceInfo from "react-native-device-info"
 
 import { useStores } from "app/models"
 import { removeSecure } from "app/utils/storage"
-import { CipherType } from "core/enums"
+import { AsymmetricKeyType, CipherType } from "core/enums"
 import { SymmetricCryptoKey } from "core/models/domain"
 import { CipherRequest } from "core/models/request"
 import { CipherView, LoginUriView, LoginView } from "core/models/view"
@@ -117,9 +117,10 @@ export function useAuthentication() {
       keyConfig.kdf_parallelism ?? 0
     )
     await cryptoService.setKey(keyConfig.key)
-    await cryptoService.setKeyHash(keyConfig.keyHash)
+    await cryptoService.setKeyHash(keyConfig.keyHash, true)
     await cryptoService.setEncKey(res.data.key)
     await cryptoService.setEncPrivateKey(res.data.private_key)
+    await cryptoService.setEncPrivateKey(res.data.pq_private_key, AsymmetricKeyType.MlKem768P384)
     // setup service offline
     if (masterPassword) {
       const autofillHashedPassword = await cryptoService.hashPasswordAutofill(
@@ -317,7 +318,7 @@ export function useAuthentication() {
       }
 
       await cryptoService.setKey(key)
-      await cryptoService.setKeyHash(hashedPassword)
+      await cryptoService.setKeyHash(hashedPassword, true)
       await cryptoService.setEncKey(encKey[1].encryptedString)
       await cryptoService.setEncPrivateKey(keys[1].encryptedString)
 
@@ -470,7 +471,7 @@ export function useAuthentication() {
       // Reset shared data
       await autofillKeyChain.resetAll()
 
-      // TODO: remove this when RSA problem is fixed
+      // Decrypted org keys kept by older versions
       await removeSecure("decOrgKeys")
 
       // Clear services

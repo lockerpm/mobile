@@ -199,6 +199,7 @@ const zh: Translations = {
       "此電子郵件或使用者名稱沒有相關聯的帳戶。請嘗試其他方式或建立一個新帳戶。",
     invalid_authorization_code: "授權碼無效",
     invalid_data: "無料資料",
+    item_changed: "此項目已在其他地方被修改，因此您的修改未儲存。請重新開啟並再次修改。",
     too_many_requests: "請求過多，請稍後再試。",
     invalid_password: "無效密碼",
     no_results_found: "找不到符合的結果",

@@ -200,6 +200,8 @@ const en = {
       "There's no account associated with this email or username. Try another or create a new account.",
     invalid_authorization_code: "The authorization code is not valid",
     invalid_data: "Invalid data",
+    item_changed:
+      "This item was changed elsewhere, so your changes weren’t saved. Open it again and redo them.",
     too_many_requests: "Too many requests. Please try again later.",
     invalid_password: "Invalid password",
     no_results_found: "No results found for",

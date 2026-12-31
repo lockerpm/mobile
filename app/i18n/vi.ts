@@ -201,6 +201,8 @@ const vi: Translations = {
       "Không có tài khoản nào sử dụng email hoặc tên người dùng này. Vui lòng thử lại hoặc tạo tài khoản mới.",
     invalid_authorization_code: "Mã xác nhận không hợp lệ",
     invalid_data: "Dữ liệu không hợp lệ",
+    item_changed:
+      "Mục này đã được thay đổi ở nơi khác nên thay đổi của bạn chưa được lưu. Hãy mở lại và thực hiện lại.",
     too_many_requests: "Quá nhiều yêu cầu. Vui lòng thử lại sau.",
     invalid_password: "Mật khẩu không hợp lệ",
     no_results_found: "Không tìm thấy kết quả cho",

@@ -1,4 +1,4 @@
-import { FC, useCallback, useState } from "react"
+import { FC, useCallback, useRef, useState } from "react"
 import {
   FlatList,
   Image,
@@ -51,6 +51,8 @@ export const AttachmentScreen: FC<BrowseScreenProps<"attachment">> = observer(
         key: e.key || "",
       })) || []
     )
+    // The item as last saved: each upload or removal here saves it again
+    const savedCipher = useRef<Omit<typeof cipher, "imgLogo" | "notSync">>(cipher)
     const [isAddOpen, setIsAddOpen] = useState(false)
     const [localFile, setLocalFile] = useState<AttachmentType | null>(null)
 
@@ -62,8 +64,9 @@ export const AttachmentScreen: FC<BrowseScreenProps<"attachment">> = observer(
     }, [navigation])
 
     const updateCipherAttachment = async (attachments: AttachmentType[]) => {
+      const opened = savedCipher.current
       // @ts-ignore
-      const payload: CipherView = { ...cipher }
+      const payload: CipherView = { ...opened }
       const attachmentsView: AttachmentView[] = attachments?.map((a) => {
         const attachment = new AttachmentView()
         attachment.id = a.id
@@ -75,7 +78,10 @@ export const AttachmentScreen: FC<BrowseScreenProps<"attachment">> = observer(
       })
       payload.attachments = attachmentsView
 
-      await updateCipher(payload.id, payload, 0, payload.collectionIds, true)
+      const res = await updateCipher(payload.id, payload, 0, payload.collectionIds, true, opened)
+      if (res.kind === "ok") {
+        savedCipher.current = payload
+      }
     }
 
     /**

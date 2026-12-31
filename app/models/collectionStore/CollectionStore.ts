@@ -1,9 +1,8 @@
 import { Instance, SnapshotIn, SnapshotOut, cast, types } from "mobx-state-tree"
 
 import { folderApi } from "app/services/api/folderApi"
-import { CollectionActionData } from "app/static/types"
+import { CollectionActionData, ShareFolderItemData } from "app/static/types"
 import { AccountRoleText } from "app/static/types/enum"
-import { CipherRequest } from "core/models/request/cipherRequest"
 import { CollectionRequest } from "core/models/request/collectionRequest"
 import { CollectionView } from "core/models/view/collectionView"
 
@@ -94,7 +93,11 @@ export const CollectionStoreModel = types
       return res
     },
 
-    updateCollection: async (id: string, teamId: string, data: CollectionRequest) => {
+    updateCollection: async (
+      id: string,
+      teamId: string,
+      data: CollectionRequest & { key_id?: string }
+    ) => {
       const res = await folderApi.putCollection(self.apiToken, self.vaultToken, id, teamId, data)
       return res
     },
@@ -145,11 +148,7 @@ export const CollectionStoreModel = types
       return res
     },
 
-    updateShareItem: async (
-      id: string,
-      teamId: string,
-      payload: { cipher: CipherRequest & { id: string } }
-    ) => {
+    updateShareItem: async (id: string, teamId: string, payload: ShareFolderItemData) => {
       const res = await folderApi.updateShareItem(
         self.apiToken,
         self.vaultToken,
@@ -160,11 +159,7 @@ export const CollectionStoreModel = types
       return res
     },
 
-    removeShareItem: async (
-      id: string,
-      teamId: string,
-      payload: { cipher: CipherRequest & { id: string } }
-    ) => {
+    removeShareItem: async (id: string, teamId: string, payload: ShareFolderItemData) => {
       const res = await folderApi.removeShareItem(
         self.apiToken,
         self.vaultToken,

@@ -3,10 +3,12 @@ import * as forge from "node-forge"
 import crypto from "react-native-quick-crypto"
 import RNSimpleCrypto from "react-native-simple-crypto"
 
-import { CryptoFunctionService } from "core/abstractions/cryptoFunction.service"
+import { CryptoFunctionService, KemAlgorithm } from "core/abstractions/cryptoFunction.service"
 import { Utils } from "core/misc/utils"
 import { SymmetricCryptoKey } from "core/models/domain"
 import { DecryptParameters } from "core/models/domain/decryptParameters"
+
+import { kemDecapsulate, kemEncapsulate, kemExtractPublicKey, kemGenerateKeyPair } from "./kem"
 
 const { RNCryptoServiceIos, RNCryptoServiceAndroid } = NativeModules
 
@@ -326,6 +328,32 @@ export class MobileCryptoFunctionService implements CryptoFunctionService {
       //   resolve([publicKey.buffer, privateKey.buffer]);
       // });
     })
+  }
+
+  async kemGenerateKeyPair(algorithm: KemAlgorithm): Promise<[ArrayBuffer, ArrayBuffer]> {
+    return kemGenerateKeyPair(algorithm)
+  }
+
+  async kemExtractPublicKey(
+    privateKey: ArrayBuffer,
+    algorithm: KemAlgorithm
+  ): Promise<ArrayBuffer> {
+    return kemExtractPublicKey(algorithm, privateKey)
+  }
+
+  async kemEncapsulate(
+    publicKey: ArrayBuffer,
+    algorithm: KemAlgorithm
+  ): Promise<[ArrayBuffer, ArrayBuffer]> {
+    return kemEncapsulate(algorithm, publicKey)
+  }
+
+  async kemDecapsulate(
+    encapsulatedKey: ArrayBuffer,
+    privateKey: ArrayBuffer,
+    algorithm: KemAlgorithm
+  ): Promise<ArrayBuffer> {
+    return kemDecapsulate(algorithm, encapsulatedKey, privateKey)
   }
 
   // Use the sync variant: the async one goes through a Nitro Promise that, in

@@ -114,6 +114,12 @@ export type ShareMultipleCiphersData = {
   sharing_key: string
 }
 
+// `key_id` is the share's: the server reads it here, not in `cipher`
+export type ShareFolderItemData = {
+  key_id?: string
+  cipher: CipherRequest & { id: string }
+}
+
 export type StopShareCipherData = {
   cipher: CipherRequest & { id: string }
 }

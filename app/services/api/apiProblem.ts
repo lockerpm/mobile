@@ -30,9 +30,13 @@ export type GeneralApiProblem =
    */
   | { kind: "not-found" }
   /**
-   * All other 4xx series errors.
+   * All other 4xx series errors. `code` is the server's error code, if it sent one.
    */
-  | { kind: "rejected" }
+  | { kind: "rejected"; status?: number; code?: string }
+  /**
+   * Not sent by the server: someone else edited a shared item, so the user's edit was not saved.
+   */
+  | { kind: "item-changed" }
   /**
    * Something truly unexpected happened. Most likely can try again. This is a catch all.
    */
@@ -76,7 +80,11 @@ export function getGeneralApiProblem(response: ApiResponse<any>): GeneralApiProb
         case 429:
           return { kind: "too-many-requests" }
         default:
-          return { kind: "rejected" }
+          return {
+            kind: "rejected",
+            status: response.status ?? undefined,
+            code: response.data?.code,
+          }
       }
     case "CANCEL_ERROR":
       return null

@@ -50,8 +50,10 @@ export const useCreatePasskeyCipher = (props: AndroidAFCreatePasskey) => {
       const payload: CipherView = {
         ...cipher,
       }
-      payload.login.fido2Credentials = [fido2View]
-      await updateCipher(payload.id, payload, 5, payload.collectionIds || [])
+      payload.login = Object.assign(new LoginView(), cipher.login, {
+        fido2Credentials: [fido2View],
+      })
+      await updateCipher(payload.id, payload, 5, payload.collectionIds || [], false, cipher)
 
       await handleCreatePasskeyResponse(fido2View.credentialId, publicKey, clientExtensionResults)
     } catch (error) {

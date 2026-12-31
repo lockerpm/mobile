@@ -12,6 +12,7 @@ export class ProfileResponse extends BaseResponse {
     twoFactorEnabled: boolean;
     key: string;
     privateKey: string;
+    pqPrivateKey: string;
     securityStamp: string;
     organizations: ProfileOrganizationResponse[] = [];
 
@@ -27,6 +28,7 @@ export class ProfileResponse extends BaseResponse {
         this.twoFactorEnabled = this.getResponseProperty('TwoFactorEnabled');
         this.key = this.getResponseProperty('Key');
         this.privateKey = this.getResponseProperty('PrivateKey');
+        this.pqPrivateKey = this.getResponseProperty('PqPrivateKey');
         this.securityStamp = this.getResponseProperty('SecurityStamp');
 
         const organizations = this.getResponseProperty('Organizations');

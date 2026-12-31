@@ -447,7 +447,9 @@ class CipherApi {
     payload: {
       email: string
     }
-  ): Promise<{ kind: "ok"; data: { public_key: string } } | GeneralApiProblem> {
+  ): Promise<
+    { kind: "ok"; data: { public_key: string; pq_public_key?: string | null } } | GeneralApiProblem
+  > {
     try {
       this.api.apisauce.setHeader("Authorization", `Bearer ${apiToken}`)
       this.api.apisauce.setHeader("Locker-Session-Token", `${vaultToken}`)

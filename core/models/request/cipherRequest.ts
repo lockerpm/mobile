@@ -26,6 +26,8 @@ export class CipherRequest {
   passwordHistory: PasswordHistoryRequest[]
   attachments: AttachmentRequest[]
   lastKnownRevisionDate: Date
+  // Share key ID, for the server's stale key check. Snake case, as the server reads it.
+  key_id?: string
   reprompt: CipherRepromptType
 
   constructor(cipher: Cipher) {
@@ -36,6 +38,9 @@ export class CipherRequest {
     this.notes = cipher.notes ? cipher.notes.encryptedString : null
     this.favorite = cipher.favorite
     this.lastKnownRevisionDate = cipher.revisionDate
+    if (cipher.keyId != null) {
+      this.key_id = cipher.keyId
+    }
     this.reprompt = cipher.reprompt
 
     switch (this.type) {

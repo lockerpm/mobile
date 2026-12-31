@@ -97,6 +97,7 @@ export type SessionSnapshot = {
   refresh_token: string
   key: string
   private_key: string
+  pq_private_key?: string | null
   has_no_master_pw_item: boolean
   is_factor2?: boolean
   methods: { type: string; data: any }[]
@@ -390,6 +391,12 @@ export type ChangePasswordRequest = {
   new_master_password_hint?: string
   kdf: number
   kdf_iterations: number
+}
+
+export type UploadPqKeysRequest = {
+  master_password_hash: string
+  public_key: string
+  encrypted_private_key: string
 }
 
 export type FeedbackRequest = {

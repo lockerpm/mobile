@@ -15,6 +15,7 @@ export type GroupMemberData = {
   full_name: string
   is_activated: boolean
   public_key: string
+  pq_public_key?: string | null
   role: EnterpriseGroupRoleText
   status: string
   username: string

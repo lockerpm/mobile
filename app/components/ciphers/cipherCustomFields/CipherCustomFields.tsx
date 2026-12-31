@@ -48,9 +48,8 @@ export const CustomFieldsEdit = (props: Props) => {
     }
   ) => {
     const newFields = [...fields]
-    newFields[index].type = values.type
-    newFields[index].name = values.name
-    newFields[index].value = values.value
+    // A new object: these fields belong to the opened item, which must stay as it was
+    newFields[index] = Object.assign(new FieldView(), newFields[index], values)
     setFields(newFields)
   }
 

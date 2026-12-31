@@ -20,6 +20,7 @@ import {
   RegisterLockerRequest,
   SessionLoginRequest,
   UpdateFCMRequest,
+  UploadPqKeysRequest,
   NotificationSettingData,
   MarketingContent,
   ChatWootUser,
@@ -356,6 +357,34 @@ class UserApi {
       return { kind: "ok" }
     } catch (e) {
       Logger.error("changeMasterPassword", e)
+      return { kind: "bad-data" }
+    }
+  }
+
+  // Upload the user's post-quantum key pair. The server answers 409 if the user already has one.
+  async uploadPqKeys(
+    apiToken: string,
+    vaultToken: string,
+    payload: UploadPqKeysRequest
+  ): Promise<{ kind: "ok" } | GeneralApiProblem> {
+    try {
+      this.api.apisauce.setHeader("Authorization", `Bearer ${apiToken}`)
+      this.api.apisauce.setHeader("Locker-Session-Token", `${vaultToken}`)
+
+      // make the api call
+      const response: ApiResponse<any> = await this.api.apisauce.post(
+        "/v3/cystack_platform/pm/users/me/pq_keys",
+        payload
+      )
+      // the typical ways to die when calling an api
+      if (!response.ok) {
+        const problem = getGeneralApiProblem(response)
+        if (problem) return problem
+      }
+
+      return { kind: "ok" }
+    } catch (e) {
+      Logger.error("uploadPqKeys", e)
       return { kind: "bad-data" }
     }
   }

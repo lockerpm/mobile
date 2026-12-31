@@ -8,6 +8,7 @@ import { userApi } from "app/services/api/userApi"
 import {
   AuthPasskeyRequest,
   ChangePasswordRequest,
+  UploadPqKeysRequest,
   CreateBackupCredentialRequest,
   Enterprise,
   LoginData,
@@ -499,6 +500,10 @@ export const UserModel = types
 
     changeMasterPassword: async (payload: ChangePasswordRequest) => {
       const res = await userApi.changeMasterPassword(self.apiToken, self.vaultToken, payload)
+      return res
+    },
+    uploadPqKeys: async (payload: UploadPqKeysRequest) => {
+      const res = await userApi.uploadPqKeys(self.apiToken, self.vaultToken, payload)
       return res
     },
     lock: () => {

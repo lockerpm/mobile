@@ -14,25 +14,20 @@ import { CollectionView } from "core/models/view/collectionView"
 import { FolderView } from "core/models/view/folderView"
 
 import { useAppLocale } from "@/i18n"
-import { Base64 } from "@/utils/base64"
 import { Logger } from "@/utils/logger"
 
 import { useToast } from "../utils"
 import { useCipherData } from "./useCipherData"
+import { useShareKeys } from "./useShareKeys"
 import { useCoreService } from "../coreService"
 
 export function useFolder() {
   const { cipherStore, folderStore, collectionStore, enterpriseStore, user } = useStores()
   const { cipherService, cryptoService } = useCoreService()
-  const { getCiphers, reloadCache } = useCipherData()
+  const { getCiphers, reloadCache, syncProfile, sendShareWrite } = useCipherData()
+  const { wrapKeyFor } = useShareKeys()
   const { notifyTx, notifyApiError } = useToast()
   const { translate } = useAppLocale()
-
-  const _generateMemberKey = async (publicKey: string, orgKey: SymmetricCryptoKey) => {
-    const pk = Base64.fromB64ToArray(publicKey)
-    const key = await cryptoService.rsaEncrypt(orgKey.key, pk.buffer as ArrayBuffer)
-    return key.encryptedString
-  }
 
   const _shareFolderToGroups = async (
     orgKey: SymmetricCryptoKey,
@@ -56,9 +51,7 @@ export function useFolder() {
             ?.map(async (member) => {
               return {
                 username: member.email,
-                key: member.public_key
-                  ? (await _generateMemberKey(member.public_key, orgKey)) || null
-                  : null,
+                key: await wrapKeyFor(member, orgKey),
               }
             })
         )
@@ -107,15 +100,11 @@ export function useFolder() {
       const members = await Promise.all(
         emails.map(async (item) => {
           const publicKeyRes = await cipherStore.getSharingPublicKey(item.email)
-          let publicKey = null
-          if (publicKeyRes.kind === "ok") {
-            publicKey = publicKeyRes.data.public_key
-          }
           return {
             username: item.email,
             role: item.role,
             hide_passwords: item.hidePasswords,
-            key: publicKey ? (await _generateMemberKey(publicKey, orgKey)) || null : null,
+            key: publicKeyRes.kind === "ok" ? await wrapKeyFor(publicKeyRes.data, orgKey) : null,
           }
         })
       )
@@ -175,6 +164,11 @@ export function useFolder() {
     }
 
     try {
+      // The server can't tell if the key given to a new member is outdated, so load it first
+      const profileRes = await syncProfile()
+      if (profileRes.kind !== "ok") {
+        return profileRes
+      }
       const orgKey: SymmetricCryptoKey | null = await cryptoService.getOrgKey(
         collection.organizationId
       )
@@ -186,15 +180,11 @@ export function useFolder() {
       const members = await Promise.all(
         emails.map(async (item) => {
           const publicKeyRes = await cipherStore.getSharingPublicKey(item.email)
-          let publicKey = ""
-          if (publicKeyRes.kind === "ok") {
-            publicKey = publicKeyRes.data.public_key
-          }
           return {
             username: item.email,
             role: item.role,
             hide_passwords: item.hidePasswords,
-            key: publicKey ? (await _generateMemberKey(publicKey, orgKey)) || null : null,
+            key: publicKeyRes.kind === "ok" ? await wrapKeyFor(publicKeyRes.data, orgKey) : null,
           }
         })
       )
@@ -272,20 +262,18 @@ export function useFolder() {
         return { kind: "unknown" }
       }
 
-      const cipherEnc = await cipherService.encrypt(cipher, orgKey)
-      const requestData = new CipherRequest(cipherEnc)
-      const payload = {
-        cipher: {
-          id: cipher.id,
-          ...requestData,
-        },
-      }
-
-      const res = await collectionStore.updateShareItem(
-        collection.id,
-        collection.organizationId,
-        payload
-      )
+      const res = await sendShareWrite(async () => {
+        // Read on every attempt: a retry after a rotation must use the new key
+        const shareKey = (await cryptoService.getOrgKey(collection.organizationId)) ?? orgKey
+        const cipherEnc = await cipherService.encrypt(cipher, shareKey)
+        return collectionStore.updateShareItem(collection.id, collection.organizationId, {
+          key_id: await cryptoService.getShareKeyId(shareKey),
+          cipher: {
+            id: cipher.id,
+            ...new CipherRequest(cipherEnc),
+          },
+        })
+      })
 
       if (res.kind === "ok") {
         await reloadCache()
@@ -317,11 +305,14 @@ export function useFolder() {
         return { kind: "unknown" }
       }
 
-      await Promise.all(
-        ciphers.map(async (cipher) => {
-          await shareFolderAddItem(collection, cipher)
-        })
+      const results = await Promise.all(
+        ciphers.map((cipher) => shareFolderAddItem(collection, cipher))
       )
+      // Each failure has already been shown
+      const failed = results.find((res) => res.kind !== "ok")
+      if (failed) {
+        return failed
+      }
       notifyTx("success", "folder:item_moved")
       return { kind: "ok" }
     } catch (e) {
@@ -335,16 +326,19 @@ export function useFolder() {
     try {
       const personalKey = await cryptoService.getEncKey()
 
-      const cipherEnc = await cipherService.encrypt(cipher, personalKey ?? undefined)
-      const requestData = new CipherRequest(cipherEnc)
-      const payload = {
-        cipher: {
-          id: cipher.id,
-          ...requestData,
-        },
-      }
-
-      const res = await collectionStore.removeShareItem(id, organizationId, payload)
+      const res = await sendShareWrite(async () => {
+        // The item leaves the share, so it is encrypted with the personal key. The server still
+        // checks the share's key ID.
+        const cipherEnc = await cipherService.encrypt(cipher, personalKey ?? undefined)
+        const orgKey = await cryptoService.getOrgKey(organizationId)
+        return collectionStore.removeShareItem(id, organizationId, {
+          key_id: orgKey ? await cryptoService.getShareKeyId(orgKey) : undefined,
+          cipher: {
+            id: cipher.id,
+            ...new CipherRequest(cipherEnc),
+          },
+        })
+      })
 
       if (res.kind === "ok") {
         await reloadCache()

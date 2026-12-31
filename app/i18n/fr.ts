@@ -200,6 +200,8 @@ const fr: Translations = {
       "Il n’y a pas de compte associé à cet e-mail ou à ce nom d’utilisateur. Essayez avec un autre compte ou créez un nouveau compte.",
     invalid_authorization_code: "Le code d’autorisation est invalide",
     invalid_data: "Données invalides",
+    item_changed:
+      "Cet élément a été modifié ailleurs, vos modifications n’ont donc pas été enregistrées. Rouvrez-le et refaites-les.",
     too_many_requests: "Trop de requêtes. Veuillez réessayer plus tard.",
     invalid_password: "Mot de passe invalide",
     no_results_found: "Aucun résultat trouvé pour",

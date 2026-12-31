@@ -122,7 +122,7 @@ export const CryptoWalletEdit = observer(
       if (["add", "clone"].includes(mode)) {
         res = await createCipher(payload, 0, collectionIds)
       } else {
-        res = await updateCipher(payload.id, payload, 0, collectionIds)
+        res = await updateCipher(payload.id, payload, 0, collectionIds, false, item)
       }
       if (res.kind === "ok") {
         if (isOwner && collection) {

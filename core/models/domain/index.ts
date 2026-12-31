@@ -1,8 +1,10 @@
 export { Attachment } from './attachment';
+export { AsymmetricPublicKey } from './asymmetricPublicKey';
+export type { RecipientPublicKeys } from './asymmetricPublicKey';
 export { AuthResult } from './authResult';
 export { Card } from './card';
 export { Cipher } from './cipher';
-export { EncString } from './encString';
+export { DECRYPT_ERROR, EncString } from './encString';
 export { Collection } from './collection';
 export { EncryptedObject } from './encryptedObject';
 export { EnvironmentUrls } from './environmentUrls';

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import Config from "@/config"
 import { useStores } from "@/models"
-import { useCipherData } from "@/services/hook"
+import { useCipherData, usePqKeyPair } from "@/services/hook"
 import { useToast } from "@/services/utils"
 import { SocketEvent, SocketEventType } from "@/static/types"
 import { Logger } from "@/utils/logger"
@@ -10,6 +10,7 @@ import { Logger } from "@/utils/logger"
 export const useSocket = ({ isAndroidService }: { isAndroidService: boolean }) => {
   const { syncSingleCipher, syncSingleFolder, syncOfflineData, startSyncProcess, syncQuickShares } =
     useCipherData()
+  const { ensurePqKeyPair } = usePqKeyPair()
   const { notifyTx } = useToast()
   const { user, cipherStore, uiStore } = useStores()
 
@@ -42,6 +43,9 @@ export const useSocket = ({ isAndroidService }: { isAndroidService: boolean }) =
       bumpTimestamp = lastUpdateRes.data.revision_date * 1000
 
       if (bumpTimestamp <= (cipherStore.lastSync ?? 0)) {
+        if (!isAndroidService) {
+          await ensurePqKeyPair()
+        }
         return
       }
     }
@@ -51,7 +55,18 @@ export const useSocket = ({ isAndroidService }: { isAndroidService: boolean }) =
       notifyTx("error", "error:sync_failed")
       return
     }
-  }, [cipherStore, notifyTx, startSyncProcess, syncOfflineData, user])
+    if (!isAndroidService) {
+      await ensurePqKeyPair()
+    }
+  }, [
+    cipherStore,
+    ensurePqKeyPair,
+    isAndroidService,
+    notifyTx,
+    startSyncProcess,
+    syncOfflineData,
+    user,
+  ])
 
   // Web socket
   const generateSocket = useCallback(() => {

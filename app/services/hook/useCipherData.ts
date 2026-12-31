@@ -29,12 +29,13 @@ import {
   IosAutofillTemporaryPassword,
   autofillKeyChain,
 } from "@/utils/autofill.ios"
-import { Base64 } from "@/utils/base64"
 import { Logger } from "@/utils/logger"
 
 import { useToast } from "../utils"
+import { ItemContent, LatestCipher, sendToShare } from "./shareWrite"
 import { useCipherHelper } from "./useCipherHelper"
 import { useHelper } from "./useHelper"
+import { useShareKeys } from "./useShareKeys"
 import { useCoreService } from "../coreService"
 
 export function useCipherData() {
@@ -53,6 +54,7 @@ export function useCipherData() {
   const { randomString } = useHelper()
   const { notify, notifyTx, notifyApiError } = useToast()
   const { newCipher } = useCipherHelper()
+  const { wrapKeyFor, refreshShareKeys, fetchLatestCipher } = useShareKeys()
   const syncQueue = SyncQueue
 
   // ----------------------------- METHODS ---------------------------
@@ -612,7 +614,7 @@ export function useCipherData() {
   }
 
   const getEncKeyFromDecryptedKey = async (encryptKey: string) => {
-    const keyBuffer = await cryptoService.rsaDecrypt(encryptKey)
+    const keyBuffer = await cryptoService.decryptWithPrivateKey(encryptKey)
     return new SymmetricCryptoKey(keyBuffer)
   }
 
@@ -1018,9 +1020,11 @@ export function useCipherData() {
       }
 
       // Online
-      const cipherEnc = await cipherService.encrypt(cipher)
-      const data = new CipherRequest(cipherEnc)
-      const res = await cipherStore.createCipher(data, score, collectionIds)
+      let data!: CipherRequest
+      const res = await sendShareWrite(async () => {
+        data = new CipherRequest(await cipherService.encrypt(cipher))
+        return cipherStore.createCipher(data, score, collectionIds)
+      })
       if (res.kind === "ok") {
         await _offlineCreateCipher({
           cipher,
@@ -1028,6 +1032,10 @@ export function useCipherData() {
           cipherRequest: data,
           cipherId: res.data.id,
         })
+        if (cipher.organizationId) {
+          // Load the server's revision date, which later edits of a shared item must send
+          syncSingleCipher(res.data.id)
+        }
         if (!silent) {
           notifyTx("success", "success:cipher_created")
         }
@@ -1090,7 +1098,10 @@ export function useCipherData() {
 
     const cipherEnc = await cipherService.encrypt(cipher)
     const data = cipherRequest || new CipherRequest(cipherEnc)
-    const revisionDate = new Date()
+    // The server rejects an edit of a shared item made on an outdated copy, by comparing revision
+    // dates. Keep the last date it gave us, as this phone's clock may be ahead of the server's.
+    const revisionDate =
+      cipher.organizationId && cipher.revisionDate ? new Date(cipher.revisionDate) : new Date()
 
     res[cipher.id] = {
       ...res[cipher.id],
@@ -1108,13 +1119,52 @@ export function useCipherData() {
     cipher.revisionDate = revisionDate
     await minimalReloadCache({ cipher })
   }
-  // Update
+
+  // Sends a write that may target a share. If the share key was rotated, loads the new one and
+  // sends again. `edit` is for changing an existing item, see `sendToShare`.
+  const sendShareWrite = async <T extends { kind: string }>(
+    send: (latest?: LatestCipher) => Promise<T>,
+    edit?: { id: string; opened: ItemContent | null }
+  ) => {
+    let rotated = false
+    try {
+      return await sendToShare(send, {
+        refreshKeys: async () => {
+          const res = await refreshShareKeys()
+          if (res.kind === "ok") {
+            rotated = res.changed
+            await loadOrganizations()
+          }
+          return res
+        },
+        edit: edit && { opened: edit.opened, fetchLatest: () => fetchLatestCipher(edit.id) },
+      })
+    } finally {
+      // Load the items encrypted with the new key. Only after the write: the server caches the
+      // sync response, and a write made while it builds one leaves outdated data in that cache.
+      if (rotated) {
+        startSyncProcess(Date.now())
+      }
+    }
+  }
+
+  // Encrypts an edit, on top of the server's copy of the item when there is one
+  const _encryptEdit = (cipher: CipherView, latest?: LatestCipher) => {
+    if (latest) {
+      cipher.revisionDate = latest.view.revisionDate
+    }
+    return cipherService.encrypt(cipher, undefined, latest?.cipher)
+  }
+
+  // Update. `opened` is the item before the user's changes. Pass it for an item that may be
+  // shared: without it, any share conflict is reported as someone else's edit.
   const updateCipher = async (
     id: string,
     cipher: CipherView,
     score: number,
     collectionIds: string[] = [],
-    silent?: boolean
+    silent?: boolean,
+    opened: ItemContent | null = null
   ) => {
     try {
       // Offline
@@ -1128,11 +1178,14 @@ export function useCipherData() {
       }
 
       // Online
-      const cipherEnc = await cipherService.encrypt(cipher)
-
-      const data = new CipherRequest(cipherEnc)
-      // return { kind: "unknown" }
-      const res = await cipherStore.updateCipher(id, data, score, collectionIds)
+      let data!: CipherRequest
+      const res = await sendShareWrite(
+        async (latest) => {
+          data = new CipherRequest(await _encryptEdit(cipher, latest))
+          return cipherStore.updateCipher(id, data, score, collectionIds)
+        },
+        { id, opened }
+      )
       if (res.kind === "ok") {
         await _offlineUpdateCipher({
           cipher,
@@ -1140,6 +1193,9 @@ export function useCipherData() {
           isAccepted: true,
           cipherRequest: data,
         })
+        if (cipher.organizationId) {
+          syncSingleCipher(id)
+        }
         if (!silent) {
           notifyTx("success", "success:cipher_updated")
         }
@@ -1261,7 +1317,11 @@ export function useCipherData() {
       if (publicKeyRes.kind !== "ok") return { kind: "bad-data" }
 
       const encKey = await cryptoService.getEncKey()
-      const key = await _generateMemberKey(publicKeyRes.data.public_key, encKey)
+      const key = encKey && (await wrapKeyFor(publicKeyRes.data, encKey))
+      if (!key) {
+        notifyTx("error", "error:something_went_wrong")
+        return { kind: "bad-data" }
+      }
       const res = await user.inviteEA(email, key, type, waitTime)
       if (res.kind !== "ok") {
         if (res.kind === "bad-data") {
@@ -1284,51 +1344,21 @@ export function useCipherData() {
     }
   }
 
-  const _shareFolderToGroups = async (
-    orgKey: SymmetricCryptoKey,
-    groups: { id: string; name: string }[]
-  ) => {
-    return await Promise.all(
-      groups.map(async (group) => {
-        const groupMemberRes = await enterpriseStore.getListGroupMembers(group.id)
-        if (groupMemberRes.kind !== "ok") {
-          return null
-        }
-        const members = await Promise.all(
-          groupMemberRes.data.members
-            ?.filter((e) => e.email !== user.email)
-            ?.map(async (member) => {
-              return {
-                username: member.email,
-                key: member.public_key ? await _generateMemberKey(member.public_key, orgKey) : null,
-              }
-            })
-        )
-        return {
-          id: group.id,
-          role: "member",
-          members,
-        }
-      })
-    )
-  }
-
-  const _generateMemberKey = async (publicKey: string, orgKey: SymmetricCryptoKey) => {
-    const pk = Base64.fromB64ToArray(publicKey)
-    const key = await cryptoService.rsaEncrypt(orgKey.key, pk.buffer)
-    return key.encryptedString
-  }
-
   // -------------------------------------------------------
 
   // Confirm share cipher
   const confirmShareCipher = async (
     organizationId: string,
     memberId: string,
-    publicKey: string
+    publicKeys: { public_key: string; pq_public_key?: string | null }
   ) => {
     try {
-      const key = await _generateOrgKey(organizationId, publicKey)
+      const orgKey = await cryptoService.getOrgKey(organizationId)
+      const key = orgKey && (await wrapKeyFor(publicKeys, orgKey))
+      if (!key) {
+        notifyTx("error", "error:something_went_wrong")
+        return { kind: "bad-data" }
+      }
       const res = await cipherStore.confirmShareCipher(organizationId, memberId, { key })
       if (res.kind === "ok") {
         notifyTx("success", "success:done")
@@ -1341,13 +1371,6 @@ export function useCipherData() {
       Logger.error("confirmShareCipher: " + e)
       return { kind: "unknown" }
     }
-  }
-
-  const _generateOrgKey = async (organizationId: string, publicKey: string) => {
-    const pk = Base64.fromB64ToArray(publicKey)
-    const orgKey = await cryptoService.getOrgKey(organizationId)
-    const key = await cryptoService.rsaEncrypt(orgKey.key, pk.buffer)
-    return key.encryptedString
   }
 
   // Stop share cipher
@@ -1759,13 +1782,15 @@ export function useCipherData() {
       }
 
       // Online
-      const collectionEnc = await collectionService.encrypt(collection)
-      const payload = new CollectionRequest(collectionEnc)
-      const res = await collectionStore.updateCollection(
-        collection.id,
-        collection.organizationId,
-        payload
-      )
+      let payload!: CollectionRequest
+      const res = await sendShareWrite(async () => {
+        const orgKey = await cryptoService.getOrgKey(collection.organizationId)
+        payload = new CollectionRequest(await collectionService.encrypt(collection))
+        return collectionStore.updateCollection(collection.id, collection.organizationId, {
+          ...payload,
+          key_id: orgKey ? await cryptoService.getShareKeyId(orgKey) : undefined,
+        })
+      })
 
       if (res.kind === "ok") {
         await _offlineUpdateCollection({
@@ -1994,13 +2019,23 @@ export function useCipherData() {
     })
   }
 
+  // Loads the current share keys. If a share was rotated, its items stored here are still
+  // encrypted with the old key, so load everything again.
+  const _loadShareKeys = async () => {
+    const res = await refreshShareKeys()
+    if (res.kind === "ok") {
+      await loadOrganizations()
+      if (res.changed) {
+        startSyncProcess(Date.now())
+      }
+    }
+    return res
+  }
+
   // Sync profile (nested use only --> no need to add to queue)
   const syncProfile = async () => {
-    const res = await cipherStore.getProfile()
-    if (res.kind === "ok") {
-      await syncService.syncProfile(res.data)
-      await loadOrganizations()
-    } else {
+    const res = await _loadShareKeys()
+    if (res.kind !== "ok") {
       notifyApiError(res)
     }
     return res
@@ -2035,6 +2070,7 @@ export function useCipherData() {
     loadCollections,
 
     syncQuickShares,
+    sendShareWrite,
     createCipher,
     updateCipher,
     deleteCiphers,

@@ -53,7 +53,9 @@ export const HistoryItemAction = ({
       payload.id,
       payload,
       passwordStrength,
-      selectedCipher.collectionIds
+      selectedCipher.collectionIds,
+      false,
+      selectedCipher
     )
     if (res.kind === "ok") {
       setIsLoading(false)

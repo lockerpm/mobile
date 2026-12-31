@@ -216,7 +216,7 @@ export const PasswordEdit = observer(
       if (["add", "clone"].includes(mode)) {
         res = await createCipher(payload, passwordStrength, collectionIds)
       } else {
-        res = await updateCipher(payload.id, payload, passwordStrength, collectionIds)
+        res = await updateCipher(payload.id, payload, passwordStrength, collectionIds, false, item)
       }
       if (res.kind === "ok") {
         if (isOwner && collection) {

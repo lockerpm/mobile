@@ -3,10 +3,14 @@ import { detectTempId } from "../../utils/eventBus"
 import { Api, api } from "./api"
 import { GeneralApiProblem, getGeneralApiProblem } from "./apiProblem"
 import { FolderRequest } from "core/models/request/folderRequest"
-import { CollectionActionData, EditShareCipherData, ShareFolderData } from "app/static/types"
+import {
+  CollectionActionData,
+  EditShareCipherData,
+  ShareFolderData,
+  ShareFolderItemData,
+} from "app/static/types"
 import { CollectionRequest } from "core/models/request/collectionRequest"
 import { CollectionResponse } from "core/models/response/collectionResponse"
-import { CipherRequest } from "core/models/request/cipherRequest"
 import { FolderResponse } from "core/models/response/folderResponse"
 import { Logger } from "@/utils/logger"
 
@@ -223,7 +227,7 @@ class FolderApi {
     vaultToken: string,
     id: string,
     teamId: string,
-    data: CollectionRequest
+    data: CollectionRequest & { key_id?: string }
   ): Promise<{ kind: "ok"; data: CollectionResponse } | GeneralApiProblem> {
     try {
       detectTempId([id, teamId])
@@ -382,7 +386,7 @@ class FolderApi {
     vaultToken: string,
     id: string,
     teamId: string,
-    payload: { cipher: CipherRequest & { id: string } }
+    payload: ShareFolderItemData
   ): Promise<{ kind: "ok" } | GeneralApiProblem> {
     try {
       detectTempId([teamId])
@@ -412,7 +416,7 @@ class FolderApi {
     vaultToken: string,
     id: string,
     teamId: string,
-    payload: { cipher: CipherRequest & { id: string } }
+    payload: ShareFolderItemData
   ): Promise<{ kind: "ok" } | GeneralApiProblem> {
     try {
       detectTempId([teamId])

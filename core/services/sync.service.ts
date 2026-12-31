@@ -10,6 +10,7 @@ import { SettingsService } from "../abstractions/settings.service"
 import { StorageService } from "../abstractions/storage.service"
 import { SyncService as SyncServiceAbstraction } from "../abstractions/sync.service"
 import { UserService } from "../abstractions/user.service"
+import { AsymmetricKeyType } from "../enums/asymmetricKeyType"
 import { CipherData } from "../models/data/cipherData"
 import { CollectionData } from "../models/data/collectionData"
 import { FolderData } from "../models/data/folderData"
@@ -300,6 +301,7 @@ export class SyncService implements SyncServiceAbstraction {
 
     await this.cryptoService.setEncKey(response.key)
     await this.cryptoService.setEncPrivateKey(response.privateKey)
+    await this.cryptoService.setEncPrivateKey(response.pqPrivateKey, AsymmetricKeyType.MlKem768P384)
     await this.cryptoService.setOrgKeys(response.organizations)
     await this.userService.setSecurityStamp(response.securityStamp)
     await this.userService.setEmailVerified(response.emailVerified)

@@ -4,6 +4,8 @@ import { CipherView } from "core/models/view"
 
 import { useStores } from "@/models"
 import { useCoreService } from "@/services/coreService"
+import { useCipherData } from "@/services/hook"
+import { useShareKeys } from "@/services/hook/useShareKeys"
 import { useToast } from "@/services/utils"
 import { MAX_MULTIPLE_SHARE_COUNT } from "@/static/constants"
 import {
@@ -15,29 +17,22 @@ import {
   ShareMultipleCiphersMembers,
 } from "@/static/types"
 import { AnalyticEvents, logFirebaseEvent } from "@/utils/analytics"
-import { Base64 } from "@/utils/base64"
 import { Logger } from "@/utils/logger"
 
 export const useShareMultipleCiphers = () => {
   const { cipherStore, user, enterpriseStore } = useStores()
   const { searchService, cryptoService, cipherService } = useCoreService()
   const { notifyTx, notifyApiError } = useToast()
-
-  const generateMemberKey = async (publicKey: string, orgKey: SymmetricCryptoKey) => {
-    const pk = Base64.fromB64ToArray(publicKey)
-    const key = await cryptoService.rsaEncrypt(orgKey.key, pk.buffer as ArrayBuffer)
-    return key.encryptedString
-  }
+  const { syncProfile } = useCipherData()
+  const { wrapKeyFor } = useShareKeys()
 
   const prepareMemberPayload = async (
     orgKey: SymmetricCryptoKey,
     members: {
       email: string
-      publicKey: string
-      username: string
+      publicKeys: { public_key?: string | null; pq_public_key?: string | null }
       role: AccountRoleText
       hide_passwords: boolean
-      key: string | null
     }[]
   ) => {
     return await Promise.all(
@@ -46,7 +41,7 @@ export const useShareMultipleCiphers = () => {
           username: m.email,
           role: m.role,
           hide_passwords: m.hide_passwords,
-          key: m.publicKey ? (await generateMemberKey(m.publicKey, orgKey)) || null : null,
+          key: await wrapKeyFor(m.publicKeys, orgKey),
         }
       })
     )
@@ -74,9 +69,7 @@ export const useShareMultipleCiphers = () => {
             .map(async (member) => {
               return {
                 username: member.email,
-                key: member.public_key
-                  ? (await generateMemberKey(member.public_key, orgKey)) || null
-                  : null,
+                key: await wrapKeyFor(member, orgKey),
               }
             })
         )
@@ -105,6 +98,15 @@ export const useShareMultipleCiphers = () => {
       }
       const sharedCiphers: ShareMultipleCiphersData["ciphers"] = []
 
+      // An item already in a share keeps its share key. The server can't tell if the key given to
+      // a new member is outdated, so load it first.
+      if (ciphers.some((c) => c.organizationId)) {
+        const profileRes = await syncProfile()
+        if (profileRes.kind !== "ok") {
+          return profileRes
+        }
+      }
+
       // Prepare org key
       const shareKey: [EncString, SymmetricCryptoKey] = await cryptoService.makeShareKey()
       const orgKey: SymmetricCryptoKey = shareKey[1]
@@ -112,17 +114,11 @@ export const useShareMultipleCiphers = () => {
       const members = await Promise.all(
         emails.map(async (e) => {
           const publicKeyRes = await cipherStore.getSharingPublicKey(e.email)
-          let publicKey = ""
-          if (publicKeyRes.kind === "ok") {
-            publicKey = publicKeyRes.data.public_key
-          }
           return {
             email: e.email,
-            publicKey,
-            username: e.email,
+            publicKeys: publicKeyRes.kind === "ok" ? publicKeyRes.data : {},
             role: e.role,
             hide_passwords: e.hidePasswords,
-            key: publicKey ? (await generateMemberKey(publicKey, orgKey)) || null : null,
           }
         })
       )

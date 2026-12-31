@@ -45,6 +45,9 @@ export const useToast = () => {
       case "network-error":
         errorMessage = translate("error:network_error")
         break
+      case "item-changed":
+        errorMessage = translate("error:item_changed")
+        break
       case "bad-data":
       case "rejected":
         errorMessage = translate("error:invalid_data")

@@ -39,6 +39,9 @@ export class Cipher extends Domain {
   collectionIds: string[]
   deletedDate: Date
   reprompt: CipherRepromptType
+  // ID of the share key this cipher was just encrypted with (see CryptoService.getShareKeyId).
+  // Set by CipherService.encrypt and sent with the request, never read back from storage.
+  keyId: string | null = null
 
   constructor(obj?: CipherData, alreadyEncrypted = false, localData: any = null) {
     super()
